@@ -48,7 +48,7 @@
 #' plotCompareTrajectories(out_tbl, metric = "Recruitment")
 plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound = 1,
                    facetVars = NULL, labFontSize = 14, legendPosition="right",breakInterval=1,
-                   typeLabels = c("Bayesian","initial")) {
+                   typeLabels = c("Bayesian","initial"),centralTendency="Mean") {
   # modTables= posteriorResult; metric = "Recruitment"; lowBound=0; highBound = 0.85
   # legendPosition="none";breakInterval=breakInterval;labFontSize=labFontSize
   # facetVars = NULL
@@ -89,7 +89,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
   }
 
   testTable(allRes, req_col_names = c("Year", "Metric", "Mean", 
-                                      "lower", "upper"),
+                                      "lower", "upper","median"),
             acc_vals = list(Metric = exp_param_nms))
   
   if (is.null(facetVars)) {
@@ -132,7 +132,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
       mergeBit <- unique(subset(df,select=missing))
       simRange <- merge(unique(simRange),mergeBit)
     }
-    nameSel <- c(c("Year", "Mean", "lower", "upper", "Type"), facetVars)
+    nameSel <- c(c("Year", centralTendency, "lower", "upper", "Type"), facetVars)
     df <- rbind(subset(df, select = nameSel), subset(simRange, select = nameSel))
     
     df$grp <- df$Type
@@ -149,14 +149,14 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
               " scenarios identify them using the facetVars")
     }
     
-    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]], 
+    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]], 
                                            fill = .data[["Type"]], col = .data[["Type"]]))
   } else {
-    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]))
+    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]]))
   }
   x2 <- x1 + ggplot2::theme_classic() + ggplot2::xlab("Year") +
     ggplot2::ylab(metric) +
-    ggplot2::geom_line(ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]), 
+    ggplot2::geom_line(ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]]), 
                        linewidth = 1.75) +
     ggplot2::scale_color_discrete(type=pal2, name = NULL)+
     ggplot2::theme(
@@ -186,7 +186,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
       obs$obsError[obs$Type == "observed"] <- TRUE
       obs <- filter(obs, !is.na(.data$Mean))
       x2 <- x2 + ggplot2::geom_point(data = obs,
-                                     ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]],
+                                     ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]],
                                                   shape = .data[["obsError"]]), 
                                      col = "black", fill = "black", inherit.aes = FALSE,
                                      show.legend = TRUE) +
@@ -269,7 +269,8 @@ plotTrajectories <- function(caribouBayesDemogMod,
                              i18n = NULL, 
                              multicolour_samples = TRUE, 
                              ribbon = TRUE, 
-                             add_N0 = FALSE){
+                             add_N0 = FALSE,
+                             centralTendency="Mean"){
   if(is.null(i18n)){
     i18n <- list(t = function(x)paste0(x))
   }
@@ -353,7 +354,7 @@ plotTrajectories <- function(caribouBayesDemogMod,
   
   if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2 && multicolour_samples){
     proj <- proj_samp+
-      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper) +
+      ggplot2::aes(x=Year,y=.data[[centralTendency]],ymin=lower,ymax=upper) +
       ggplot2::geom_line(colour="black",ggplot2::aes(linewidth=2))+
       ggplot2::theme(legend.position = "none")
     
@@ -363,7 +364,7 @@ plotTrajectories <- function(caribouBayesDemogMod,
     }
   } else {
     proj <- proj_samp+
-      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper, 
+      ggplot2::aes(x=Year,y=.data[[centralTendency]],ymin=lower,ymax=upper, 
                    group = PopulationName, colour = PopulationName, 
                    fill = PopulationName) +
       ggplot2::geom_line(ggplot2::aes(linewidth=2))
@@ -376,7 +377,7 @@ plotTrajectories <- function(caribouBayesDemogMod,
   proj+
     ggplot2::labs(linewidth = "Trajectory")+
     ggplot2::scale_linewidth_continuous(range = c(1, 2), breaks = c(1,2),
-                                      labels = c("Plausible", "Mean"))
+                                      labels = c("Plausible", centralTendency))
   
 }
 

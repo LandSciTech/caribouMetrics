@@ -41,7 +41,7 @@
 #' @inheritSection timeDefaults Interpretation of Years
 #' 
 #' @return 
-#' If `return_mcmc` FALSE a data.frame containing mean survival and recruitment
+#' If `return_mcmc` FALSE a data.frame containing mean/median survival and recruitment
 #' estimates, standard deviation, upper and lower credible intervals, and
 #' interannual variability distribution parameters for each population
 #' projected by the Bayesian model, as well as a summary of the amount of input
