@@ -68,18 +68,21 @@ summarizeTrajectories <- function(trajectories,returnSamples=T){
     simSum <- trajectories  %>%
       group_by(Year,PopulationName,MetricTypeID,AnthroID,Fire_excl_anthroID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
+                upper = quantile(Amount, 0.975,na.rm=T),
+                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA)
   }else{
     simSum <- trajectories  %>%
       group_by(Year,PopulationName,MetricTypeID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
+                upper = quantile(Amount, 0.975,na.rm=T),
+                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA)
   }  
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
                                       "Sbar","Rbar","Xbar","lambda_bar"),
                      Metric = c("Adult female survival","Recruitment","Adjusted recruitment",
-                                   "Population growth rate","Female population size","c",
-                                   "Expected survival","Expected recruitment","Expected adjusted recruitment","Expected growth rate"
+                                "Population growth rate","Female population size","c",
+                                "Expected survival","Expected recruitment","Expected adjusted recruitment",
+                                "Expected growth rate"
                                    ))
   simSum=merge(simSum,names)
   trajectories <- merge(trajectories, names, all.x = TRUE)
