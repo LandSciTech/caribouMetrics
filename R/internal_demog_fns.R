@@ -69,13 +69,15 @@ summarizeTrajectories <- function(trajectories,returnSamples=T){
       group_by(Year,PopulationName,MetricTypeID,AnthroID,Fire_excl_anthroID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
                 upper = quantile(Amount, 0.975,na.rm=T),
-                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA)
+                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
+                median = median(Amount, na.rm = TRUE))
   }else{
     simSum <- trajectories  %>%
       group_by(Year,PopulationName,MetricTypeID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
                 upper = quantile(Amount, 0.975,na.rm=T),
-                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA)
+                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
+                median=median(Amount,na.rm=T))
   }  
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
                                       "Sbar","Rbar","Xbar","lambda_bar"),
