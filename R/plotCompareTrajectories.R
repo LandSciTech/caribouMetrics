@@ -270,7 +270,7 @@ plotTrajectories <- function(caribouBayesDemogMod,
                              multicolour_samples = TRUE, 
                              ribbon = TRUE, 
                              add_N0 = FALSE,
-                             centralTendency="Mean"){
+                             centralTendency = "Mean"){
   if(is.null(i18n)){
     i18n <- list(t = function(x)paste0(x))
   }
@@ -295,11 +295,19 @@ plotTrajectories <- function(caribouBayesDemogMod,
   if(add_N0){
     caribouBayesDemogMod$summary <- caribouBayesDemogMod$summary %>%
       bind_rows(
-        caribouBayesDemogMod$summary %>% 
-          filter(Year == min(Year)) %>% 
-          distinct(PopulationName, Year = min(Year) - 1, 
-                   Mean = mean(caribouBayesDemogMod$popInfo$N0), MetricTypeID = "N")
-      )
+        caribouBayesDemogMod$popInfo |>
+          summarise(.by = PopulationName, Mean = mean(N0),
+                    median = median(N0), 
+                    MetricTypeID = "N", 
+                    Metric = "Female population size") |> 
+          bind_rows(caribouBayesDemogMod$popInfo |>
+                      summarise(.by = PopulationName, fromRates = mean(N0), 
+                                MetricTypeID = "Nbar",
+                                Metric = "Expected female population size")) |> 
+          full_join(caribouBayesDemogMod$summary %>% 
+                      summarise(.by = PopulationName, Year = min(Year) - 1), 
+                    by = "PopulationName")
+      ) 
   }
   
   if(length(metrics) == 1){
@@ -377,7 +385,8 @@ plotTrajectories <- function(caribouBayesDemogMod,
   proj+
     ggplot2::labs(linewidth = "Trajectory")+
     ggplot2::scale_linewidth_continuous(range = c(1, 2), breaks = c(1,2),
-                                      labels = c("Plausible", centralTendency))
+                                      labels = c("Plausible",
+                                                stringr::str_to_sentence(centralTendency)))
   
 }
 

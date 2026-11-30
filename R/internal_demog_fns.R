@@ -62,30 +62,29 @@ convertTrajectories<-function(trajectories){
 #' @family demography
 #'
 #' @rdname simulateTrajectoriesFromPosterior
-summarizeTrajectories <- function(trajectories,returnSamples=T){
-
-  if(hasName(trajectories,"AnthroID")){  
-    simSum <- trajectories  %>%
-      group_by(Year,PopulationName,MetricTypeID,AnthroID,Fire_excl_anthroID) %>%
-      summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),
-                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
-                median = median(Amount, na.rm = TRUE))
-  }else{
-    simSum <- trajectories  %>%
-      group_by(Year,PopulationName,MetricTypeID) %>%
-      summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),
-                probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
-                median=median(Amount,na.rm=T))
-  }  
+summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
+  simSum <- trajectories  %>% 
+    # better Nbar added below
+    filter(MetricTypeID != "Nbar") %>%  
+    summarise(.by = any_of(c("Year","PopulationName","MetricTypeID","AnthroID",
+                             "Fire_excl_anthroID")),
+              Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
+              upper = quantile(Amount, 0.975,na.rm=T),
+              probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
+              median = median(Amount,na.rm=T))
+  
+  simSum <- full_join(simSum, 
+                      getPopSizeCTFromRSNbar(simSum, N0),
+                      by = c("Year", "PopulationName", "MetricTypeID"))
+  
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
-                                      "Sbar","Rbar","Xbar","lambda_bar"),
+                                      "Sbar","Rbar","Xbar","lambda_bar", "Nbar"),
                      Metric = c("Adult female survival","Recruitment","Adjusted recruitment",
                                 "Population growth rate","Female population size","c",
                                 "Expected survival","Expected recruitment","Expected adjusted recruitment",
-                                "Expected growth rate"
-                                   ))
+                                "Expected growth rate", "Expected female population size"
+                     ))
+  
   simSum=merge(simSum,names)
   trajectories <- merge(trajectories, names, all.x = TRUE)
   if (returnSamples){
@@ -96,6 +95,59 @@ summarizeTrajectories <- function(trajectories,returnSamples=T){
 
   return(simBig)
 }
+
+#' Calculate expected population size from Rbar and Sbar
+#'
+#' This is a good way to show central tendency of population size since it can
+#' show population size given expected rates rather than summarizing across
+#' scenarios. This ignores parameter uncertainty and interannual variation.
+
+getPopSizeCTFromRSNbar <- function(summary,N0){
+
+  #TO DO: checking to ensure that Rbar_mat and Sbar_mat are compatible with one another
+  #TO DO: extract expected N0 from N0 if necessary.
+  
+  # using matrix allows for variation over time which is not currently present
+  Rbar_mat <- summary |> 
+    filter(MetricTypeID == "Rbar") |> 
+    arrange(Year) |> 
+    pivot_wider(names_from = Year, values_from = Mean, names_prefix = "Rbar") |> 
+    select(PopulationName, contains("Rbar")) |> 
+    tibble::column_to_rownames("PopulationName") |> 
+    as.matrix()
+  
+  Sbar_mat <- summary |> 
+    filter(MetricTypeID == "Sbar") |> 
+    arrange(Year) |> 
+    pivot_wider(names_from = Year, values_from = Mean, names_prefix = "Sbar") |> 
+    select(PopulationName, contains("Sbar")) |>  
+    tibble::column_to_rownames("PopulationName") |> 
+    as.matrix()
+  
+  # make expected population size trajectory
+  mean_sim <- simPopsOverTime(N0 = N0, 
+                              R_samp = Rbar_mat,
+                              S_samp = Sbar_mat, 
+                              numSteps = ncol(Sbar_mat), 
+                              interannualVar = FALSE, 
+                              dynamicRates = TRUE, 
+                              K = FALSE,
+                              probOption = "continuous",
+                              progress = FALSE) |> 
+    mutate(time = gsub("Rbar", "", time) |> as.numeric())
+  
+  mean_sim |> 
+    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "Nbar", 
+           .keep = "none")
+  #TO DO: 
+  #add mean_sim to summary in a way that allows us to use it (optionally) as a central tendency 
+  #in the plotting of N, while also making clear that it is neither the mean or the median of the distribution.
+  #Do this by adding a new column to summary with a new metric for N
+  
+  #Make getPopSizeCTFromRSNbar into a utility function that modifies the summary table each time it is created.
+  #I believe that means adding as final step in summarizeTrajectories.
+}
+
 
 # Helpers for simulateObservations -----------------------------------------
 
