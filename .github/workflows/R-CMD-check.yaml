@@ -22,9 +22,9 @@ jobs:
       fail-fast: false
       matrix:
         config:
-         # JAGS not working for these on GitHub
-          # - {os: macos-latest,   r: 'release'}
-          # - {os: windows-latest, r: 'release'}
+         # JAGS now working for these on GitHub?
+          - {os: macos-latest,   r: 'release'}
+          - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
           - {os: ubuntu-latest,   r: 'release'}
           - {os: ubuntu-latest,   r: 'oldrel-1'}
