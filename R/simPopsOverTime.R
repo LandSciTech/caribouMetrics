@@ -38,12 +38,14 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
     R_use <- na.omit(R_use)
     S_use <- na.omit(S_use)
     if (ts == 1) {
-      
-      if(length(unique(N0)) == 1){
-        N0 <- rep(unique(N0), nrow(R_use))
-      } else if(inherits(N0, "data.frame")){
+      if(inherits(N0, "data.frame")){
+        # ensure matching order of rows
+        N0 <- N0[match(rownames(S_use), N0$PopulationName), ]
         N0 <- addN0Variation(N0)$N0
-      }
+      } else if(length(unique(N0)) == 1){
+        N0 <- rep(unique(N0), nrow(R_use))
+      } 
+      
       if (length(N0) != nrow(R_use)) {
         stop("The length of N0 and R_samp do not match.",
              " To add N0 variation specify a data frame that addN0Variation() can use.")

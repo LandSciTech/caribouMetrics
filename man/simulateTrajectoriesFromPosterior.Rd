@@ -9,7 +9,7 @@
 \usage{
 convertTrajectories(trajectories)
 
-summarizeTrajectories(trajectories, returnSamples = T)
+summarizeTrajectories(trajectories, returnSamples = TRUE, N0)
 
 simulateTrajectoriesFromPosterior(
   popInfo = NA,
@@ -28,6 +28,9 @@ simulateTrajectoriesFromPosterior(
 
 \item{returnSamples}{logical. Should samples table be returned as well as
 summary?}
+
+\item{N0}{Number or vector of numbers. Initial population size for one or
+more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}.}
 
 \item{popInfo}{If NA (default) predictions are made without populations size, density dependence, or demographic stochasticity. See \code{\link[=caribouPopGrowth]{caribouPopGrowth()}} for details.}
 

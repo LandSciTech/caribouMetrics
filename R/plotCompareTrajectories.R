@@ -299,11 +299,8 @@ plotTrajectories <- function(caribouBayesDemogMod,
           summarise(.by = PopulationName, Mean = mean(N0),
                     median = median(N0), 
                     MetricTypeID = "N", 
+                    fromRates = median(N0),
                     Metric = "Female population size") |> 
-          bind_rows(caribouBayesDemogMod$popInfo |>
-                      summarise(.by = PopulationName, fromRates = mean(N0), 
-                                MetricTypeID = "Nbar",
-                                Metric = "Expected female population size")) |> 
           full_join(caribouBayesDemogMod$summary %>% 
                       summarise(.by = PopulationName, Year = min(Year) - 1), 
                     by = "PopulationName")

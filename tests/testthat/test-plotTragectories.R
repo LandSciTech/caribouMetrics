@@ -36,13 +36,13 @@ test_that("works for mult pops and fo app", {
     type = "beta")
   
   # B should be doing well and A declining faster
-  Nbar_last <- trajs_beta$summary |> 
-    filter(MetricTypeID == "Nbar", Timestep == max(Timestep))
+  Nexp_last <- trajs_beta$summary |> 
+    filter(MetricTypeID == "N", Timestep == max(Timestep))
   
-  expect_gt(Nbar_last |> filter(PopulationName == "B") |> pull(fromRates), 
-            Nbar_last |> filter(PopulationName == "A") |> pull(fromRates))
+  expect_gt(Nexp_last |> filter(PopulationName == "B") |> pull(fromRates), 
+            Nexp_last |> filter(PopulationName == "A") |> pull(fromRates))
   # A should be declining even though some trajectories are increasing
-  expect_lt(Nbar_last |> filter(PopulationName == "A") |> pull(fromRates), 100)
+  expect_lt(Nexp_last |> filter(PopulationName == "A") |> pull(fromRates), 100)
   
   # default works mult pop
   expect_is(plotTrajectories(trajs_beta), 
@@ -61,7 +61,7 @@ test_that("works for mult pops and fo app", {
                     color = ggplot2::guide_legend(override.aes = list(linewidth = c(2))))
   
   # Works for app 2 pop
-  plotTrajectories(trajs_beta, metrics = "Expected female population size",
+  plotTrajectories(trajs_beta, metrics = "Female population size",
                    centralTendency = "fromRates",
                    multicolour_samples = FALSE, ribbon = FALSE, 
                    add_N0 = TRUE)+

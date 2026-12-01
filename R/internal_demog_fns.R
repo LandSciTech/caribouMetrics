@@ -72,17 +72,17 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
               upper = quantile(Amount, 0.975,na.rm=T),
               probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
               median = median(Amount,na.rm=T))
-  
+
   simSum <- full_join(simSum, 
                       getPopSizeCTFromRSNbar(simSum, N0),
                       by = c("Year", "PopulationName", "MetricTypeID"))
   
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
-                                      "Sbar","Rbar","Xbar","lambda_bar", "Nbar"),
+                                      "Sbar","Rbar","Xbar","lambda_bar"),
                      Metric = c("Adult female survival","Recruitment","Adjusted recruitment",
                                 "Population growth rate","Female population size","c",
                                 "Expected survival","Expected recruitment","Expected adjusted recruitment",
-                                "Expected growth rate", "Expected female population size"
+                                "Expected growth rate"
                      ))
   
   simSum=merge(simSum,names)
@@ -100,18 +100,18 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
 #'
 #' This is a good way to show central tendency of population size since it can
 #' show population size given expected rates rather than summarizing across
-#' scenarios. This ignores parameter uncertainty and interannual variation.
-
+#' scenarios. This ignores parameter uncertainty, interannual variation and
+#' density dependence.
+#' @noRd
 getPopSizeCTFromRSNbar <- function(summary,N0){
-
-  #TO DO: checking to ensure that Rbar_mat and Sbar_mat are compatible with one another
-  #TO DO: extract expected N0 from N0 if necessary.
   
   # using matrix allows for variation over time which is not currently present
+  # using median to recover Rbar and Sbar since it seems more reliable when sd
+  # is large but mean is high eg close to boundary
   Rbar_mat <- summary |> 
     filter(MetricTypeID == "Rbar") |> 
     arrange(Year) |> 
-    pivot_wider(names_from = Year, values_from = Mean, names_prefix = "Rbar") |> 
+    pivot_wider(names_from = Year, values_from = median, names_prefix = "Rbar") |> 
     select(PopulationName, contains("Rbar")) |> 
     tibble::column_to_rownames("PopulationName") |> 
     as.matrix()
@@ -119,13 +119,13 @@ getPopSizeCTFromRSNbar <- function(summary,N0){
   Sbar_mat <- summary |> 
     filter(MetricTypeID == "Sbar") |> 
     arrange(Year) |> 
-    pivot_wider(names_from = Year, values_from = Mean, names_prefix = "Sbar") |> 
+    pivot_wider(names_from = Year, values_from = median, names_prefix = "Sbar") |> 
     select(PopulationName, contains("Sbar")) |>  
     tibble::column_to_rownames("PopulationName") |> 
     as.matrix()
-  
+
   # make expected population size trajectory
-  mean_sim <- simPopsOverTime(N0 = N0, 
+  mean_sim <- simPopsOverTime(N0 = N0 %>% select(PopulationName, N0), 
                               R_samp = Rbar_mat,
                               S_samp = Sbar_mat, 
                               numSteps = ncol(Sbar_mat), 
@@ -137,7 +137,7 @@ getPopSizeCTFromRSNbar <- function(summary,N0){
     mutate(time = gsub("Rbar", "", time) |> as.numeric())
   
   mean_sim |> 
-    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "Nbar", 
+    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N", 
            .keep = "none")
   #TO DO: 
   #add mean_sim to summary in a way that allows us to use it (optionally) as a central tendency 
