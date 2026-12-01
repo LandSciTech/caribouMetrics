@@ -14,6 +14,7 @@ bayesianScenariosWorkflow(
   niters = formals(bboutools::bb_fit_survival)$niters,
   nthin = formals(bboutools::bb_fit_survival)$nthin,
   returnSamples = F,
+  quiet = TRUE,
   ...
 )
 }
@@ -32,14 +33,23 @@ bayesianScenariosWorkflow(
 \item{printProgress}{logical. Should the scenario number and parameters be
 printed at each step?}
 
-\item{priors}{a list of model priors. If disturbance is NA, this should be list(priors_survival=c(...),priors_recruitment=c(...)); see \code{bboutools::bb_priors_survival} and \code{bboutools::bb_priors_recruitment} for details.
-If disturbance is not NA, see \code{\link[=betaNationalPriors]{betaNationalPriors()}} for details.}
+\item{priors}{list. Optional. If disturbance is NULL, this should be
+list(priors_survival=c(...),priors_recruitment=c(...)); see
+\code{\link[bboutools:bb_priors_survival]{bboutools::bb_priors_survival()}} and \code{\link[bboutools:bb_priors_recruitment]{bboutools::bb_priors_recruitment()}} for
+details. If disturbance is not NULL, see \code{\link[=betaNationalPriors]{betaNationalPriors()}} for details.}
 
-\item{niters}{A whole number of the number of iterations per chain after thinning and burn-in.}
+\item{niters}{integer. The number of iterations per chain after thinning and
+burn-in.}
 
 \item{nthin}{integer. The number of the thinning rate.}
 
 \item{returnSamples}{logical. Optional. If true, return full results from \code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}}.}
+
+\item{quiet}{logical. Whether to suppress jags model fitting console output,
+including progress bar}
+
+\item{...}{Other parameters passed on to \code{\link[bboutools:bb_fit_survival]{bboutools::bb_fit_survival()}} and
+\code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}.}
 }
 \value{
 A list similar to \code{\link[=compareTrajectories]{compareTrajectories()}} where tables for each scenario
@@ -65,26 +75,29 @@ scResults <- bayesianScenariosWorkflow(scns, simsIn, eParsIn,
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

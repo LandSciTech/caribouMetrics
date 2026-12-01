@@ -1,22 +1,62 @@
-#' Create summary table of demographic rates from survival and recruitment surveys
+#' Model demographic rates from survival and recruitment surveys
 #'
-#' @param surv_data dataframe. Survival data in bboudata format
-#' @param recruit_data dataframe. Recruitment data in bboudata format
-#' @param N0 dataframe. Optional. Initial population estimates, required columns are PopulationName and N0
-#' @param disturbance dataframe. Optional. If provided, fit a Beta model that includes disturbance covariates.
-#' @param priors list. Optional. If disturbance is NA, this should be list(priors_survival=c(...),priors_recruitment=c(...)); see `bboutools::bb_priors_survival` and `bboutools::bb_priors_recruitment` for details.
-#'               If disturbance is not NA, see `betaNationalPriors` for details.
+#' Fit Bayesian models for survival and recruitment based on boreal caribou
+#' survey data. If disturbance data is provided a Beta model is fitted with
+#' disturbance covariates and priors informed by national
+#' demographic-disturbance relationships. If disturbance data is NULL bboutools
+#' logistic models are fit with [bboutools::bb_fit_survival()] and
+#' [bboutools::bb_fit_recruitment()]. In both cases the fitted the models are
+#' used to estimate recruitment and survival rates and return summary tables. 
+#' 
+#' See `vignette("compare-bayesian-models")` for more details on the differences 
+#' between the two models.
+#'
+#' @param surv_data dataframe. Survival data in bboudata format.
+#' @param recruit_data dataframe. Recruitment data in bboudata format.
+#' @param N0 number or dataframe. Optional. Initial population size(s). If NA
+#'   (default) then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t)/s}. If a
+#'   data frame N0 column is required, and PopulationName column is required if
+#'   there is more than one row. Additional (optional) variation columns will be
+#'   used by [addN0Variation()].
+#' @param disturbance dataframe. Optional. If provided, fit a Beta model that
+#'   includes disturbance covariates.
+#' @param priors list. Optional. If disturbance is NULL, this should be
+#'   list(priors_survival=c(...),priors_recruitment=c(...)); see
+#'   [bboutools::bb_priors_survival()] and [bboutools::bb_priors_recruitment()] for
+#'   details. If disturbance is not NULL, see [betaNationalPriors()] for details.
 #' @param shiny_progress logical. Should shiny progress bar be updated. Only set
 #'   to TRUE if using in an app.
 #' @param return_mcmc boolean. If TRUE return fitted survival and recruitment
 #'   models. Default FALSE.
-#' @param niters integer. The number of iterations per chain after thinning and burn-in.
+#' @param niters integer. The number of iterations per chain after thinning and
+#'   burn-in.
 #' @param nthin integer. The number of the thinning rate.
-#' @param ... Other parameters passed on to `bboutools::bb_fit_survival` and
-#'   `bboutools::bb_fit_recruitment`.
-#'
-#' @return If `return_mcmc` is TRUE then a list with results and fitted models,
-#'   if FALSE just the results summaries are returned.
+#' @param quiet logical. Whether to suppress jags model fitting console output,
+#'   including progress bar
+#' @param ... Other parameters passed on to [bboutools::bb_fit_survival()] and
+#'   [bboutools::bb_fit_recruitment()].
+#' @param i18n NULL or function. Only used in shiny app to provide translation 
+#'   function for messages.
+#' 
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
+#' @return 
+#' If `return_mcmc` FALSE a data.frame containing mean survival and recruitment
+#' estimates, standard deviation, upper and lower credible intervals, and
+#' interannual variability distribution parameters for each population
+#' projected by the Bayesian model, as well as a summary of the amount of input
+#' data.
+#' 
+#' If `return_mcmc` is TRUE then a list with elements:
+#'   * parTab: the data.frame returned when `return_mcmc` FALSE
+#'   * parList:  a list of data.frames Rbar, Sbar, Siv and Riv. Sbar and Rbar 
+#'     contain yearly expected survival and recruitment estimates, standard
+#'     deviation, and upper and lower credible intervals for each population.
+#'     Estimates will only vary by year if disturbance was provided. Siv and Riv
+#'     contains interannual variability distribution parameters for each population.
+#'   * surv_fit and recruit_fit: fitted model objects containing samples and 
+#'     input data
+
 #' @export
 #' @family demography
 #'
@@ -26,16 +66,45 @@
 #' estimateBayesianRates(s_data, r_data, N0 = 500)
 
 estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = NULL, priors = NULL, shiny_progress = FALSE,
-                                return_mcmc=FALSE,i18n = NULL, niters = formals(bboutools::bb_fit_survival)$niters, nthin = formals(bboutools::bb_fit_survival)$nthin,...){
+                                return_mcmc=FALSE,i18n = NULL, niters = formals(bboutools::bb_fit_survival)$niters,
+                                nthin = formals(bboutools::bb_fit_survival)$nthin,
+                                quiet = TRUE, ...){
   #shiny_progress = FALSE;return_mcmc=FALSE;i18n = NULL
-  library(bboutools)
   
-  if(length(N0)==1){
-    N0= expand.grid(PopulationName=unique(surv_data$PopulationName),N0=N0)
+  if(!is.null(disturbance)){
+    testTable(
+      disturbance,
+      req_col_names = c(
+        "Year",
+        "Anthro",
+        "Fire_excl_anthro"
+      )
+    )
   }
+  
+  if(!is.null(priors) &&
+     !(all(c("priors_survival", "priors_recruitment") %in% names(priors))||
+     all(c("R_b0_mu", "R_b0_sd", "R_b1_mu", "R_b1_sd", "R_b2_mu",
+       "R_b2_sd", "R_cv_min", "R_cv_max", "S_b0_mu", "S_b0_sd",
+       "S_b1_mu", "S_b1_sd", "S_cv_min", "S_cv_max") %in% names(priors)))){
+    stop(
+      "priors is missing expected list elements",
+      call. = FALSE
+    )
+  }
+  
+  N0 <- getN0Pars(N0,popNames=unique(surv_data$PopulationName))
+  
+  if(length(N0)>1){
+    #fill any gaps in the time-series to avoid errors that crop up with multiple populations sampled in different years
+    surv_data <- addMissingYears(surv_data) 
+    recruit_data <- addMissingYears(recruit_data)
+  }
+
   if(is.null(i18n)){
     i18n <- list(t = function(x)paste0(x))
   }
+
 
   # MCMC settings - (bboutools default: 1000 MCMC samples from 3 chains, number of )
   nc <- 3      # number of chains
@@ -46,7 +115,7 @@ estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = N
     if(is.null(priors)){
       priors=betaNationalPriors()
     }
-    ret <- betaMakeSummaryTable(surv_data, recruit_data, disturbance, priors, nc,nthin,ni,nb) 
+    ret <- betaMakeSummaryTable(surv_data, recruit_data, disturbance, priors, nc,nthin,ni,nb, quiet = quiet) 
     
     ret$parList$N0 <- merge(N0,disturbance)
     
@@ -65,16 +134,40 @@ estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = N
     return(ret)
   }
   
-  surv_data$Month[is.na(surv_data$StartTotal)] <- NA
-  surv_data <- unique(surv_data)
-  
+  surv_data <- setBbouNAs(surv_data)
+  recruit_data <- setBbouNAs(recruit_data)
+
   if(length(unique(surv_data$Year))<5){
     stop("At least 5 years of survival data are needed to estimate interannual variation using bboutools")
   }
   
   if(length(unique(recruit_data$Year))<5){
-    stop("At least 5 years of survival data are needed to estimate interannual variation using bboutools")
+    stop("At least 5 years of recruitment data are needed to estimate interannual variation using bboutools")
   }
+  
+  n_yrs_surv <- surv_data %>% count(Year, PopulationName) %>% count(PopulationName)
+  n_yrs_recruit <- recruit_data %>% count(Year, PopulationName) %>% count(PopulationName)
+  
+  if(any(n_yrs_recruit$n < 2)){
+    pops_drop <- filter(n_yrs_recruit, n < 2) %>% pull(PopulationName)
+    recruit_data <- filter(recruit_data, !PopulationName %in% pops_drop)
+    surv_data <- filter(surv_data, !PopulationName %in% pops_drop)
+    
+    warning("At least two years of data per population is needed to fit a model. The population: ", 
+             paste0(pops_drop, collapse = ", "), 
+            " has less than 2 years of recruitment data and will be excluded from the model")
+  }
+  
+  if(any(n_yrs_surv$n < 2)){
+    pops_drop <- filter(n_yrs_surv, n < 2) %>% pull(PopulationName)
+    recruit_data <- filter(recruit_data, !PopulationName %in% pops_drop)
+    surv_data <- filter(surv_data, !PopulationName %in% pops_drop)
+    
+    warning("At least two years of data per population is needed to fit a model. The population: ", 
+            pops_drop %>% paste0(collapse = ", "), 
+            " has less than 2 years of survival data and will be excluded from the model")
+  }
+  
   
   if(shiny_progress && !rlang::is_installed("shiny")){
     warning("Package shiny is not installed. Setting shiny_progress to FALSE")
@@ -94,7 +187,6 @@ estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = N
   }else{
     recruit_fit <- bboutools::bb_fit_recruitment(recruit_data, allow_missing = TRUE, quiet = TRUE, niters = niters, nthin = nthin, min_random_year=0, ...)
   }
-  
   surv_pred_bar <- bboutools::bb_predict_survival(surv_fit, year = FALSE, month = FALSE)
   rec_pred_bar <- bboutools::bb_predict_calf_cow_ratio(recruit_fit,year = FALSE)
 
@@ -118,14 +210,15 @@ estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = N
   #characterize distribution of sAnnual
   x = mcmcr::collapse_chains(surv_fit$samples$sAnnual)[, , ]
   #descdist(x, discrete = FALSE)
-  s_dist <- fitdistrplus::fitdist(x, "gamma")
+  s_dist <- fitdistrplus::fitdist(x, "gamma", optim.method = "L-BFGS-B", lower = 0.00001)
+  
   #plot(gamma_dist)
   S_annual_mean <- s_dist$estimate[1]/s_dist$estimate[2]
   S_annual_shape <- s_dist$estimate[1]
   
   x = mcmcr::collapse_chains(recruit_fit$samples$sAnnual)[, , ]
   #descdist(x, discrete = FALSE)
-  r_dist <- fitdistrplus::fitdist(x, "gamma")
+  r_dist <- fitdistrplus::fitdist(x, "gamma", optim.method = "L-BFGS-B", lower = 0.0001)
   #plot(r_dist)
   R_annual_mean <- r_dist$estimate[1]/r_dist$estimate[2]
   R_annual_shape <- r_dist$estimate[1]
@@ -192,11 +285,11 @@ estimateBayesianRates <-function(surv_data, recruit_data, N0=NA, disturbance = N
   data_amt <- merge(surv_data_amt, recruit_data_amt)
   nr <- nrow(parTab)
   parTab = merge(parTab,N0)
-  if(nrow(parTab)>nr){stop("Unexpected columns in N0")}
+  if(nrow(parTab)>nr){stop("Unexpected rows in N0")}
   parTab = merge(parTab, data_amt)
 
   parList = list()
-  yrs <- data.frame(Annual = intersect(as.numeric(as.character(surv_fit$data$Annual)),as.numeric(as.character(recruit_fit$data$Annual))))
+  yrs <- data.frame(Annual = intersect(as.numeric(levels(surv_fit$data$Annual)),as.numeric(levels(recruit_fit$data$Annual))))
   yrs$Year <- yrs$Annual
   parList$Rbar <- subset(parTab,select=c(R_bar,R_sd,R_bar_lower,R_bar_upper,PopulationName))
   names(parList$Rbar)[1:4] = c("mean","sd","lower","upper")

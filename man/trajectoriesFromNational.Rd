@@ -9,7 +9,7 @@ trajectoriesFromNational(
   N0 = 1000,
   useQuantiles = NULL,
   populationGrowthTable = NULL,
-  cPars = subset(getScenarioDefaults(), select = -iAnthro),
+  cPars = nationalTrajectoryDefaults(),
   interannualVar = eval(formals(caribouPopGrowth)$interannualVar),
   disturbance = NULL,
   skipSave = FALSE,
@@ -22,7 +22,8 @@ trajectoriesFromNational(
 \arguments{
 \item{replicates}{integer. Number of replicate populations.}
 
-\item{N0}{initial population size}
+\item{N0}{Number or vector of numbers. Initial population size for one or
+more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}.}
 
 \item{useQuantiles}{logical or numeric. If it is a numeric vector it must be
 length 2 and give the low and high limits of the quantiles to use. If
@@ -53,6 +54,11 @@ representing the percentage of the landscape covered by anthropogenic
 disturbance buffered by 500 m, and the percentage covered by fire that does
 not overlap anthropogenic disturbance.}
 
+\item{skipSave}{Do not cache a version of \code{trajectoriesFromNational}. Note
+caching is not done if any of the arguments are different from the defaults.}
+
+\item{forceUpdate}{logical. If TRUE update the cache.}
+
 \item{doSummary}{logical. Default TRUE. If FALSE returns unprocessed outcomes from caribouPopGrowth.
 If TRUE returns summaries and (if returnSamples = T) sample trajectories from prepareTrajectories.}
 
@@ -60,42 +66,82 @@ If TRUE returns summaries and (if returnSamples = T) sample trajectories from pr
 returns example trajectories as well. By default summaries are not returned
 unless the disturbance data provided contains a column named "Year".}
 
-\item{numSteps}{numeric. Number of steps to run \code{caribouPopGrowth()} at each
+\item{numSteps}{numeric. Number of steps to run \code{\link[=caribouPopGrowth]{caribouPopGrowth()}} at each
 disturbance level.}
 }
 \value{
-Output from caribouPopGrowth function.
+If doSummary is TRUE and disturbance contains Year a list with elements:
+\itemize{
+\item summary: a data.frame
+\item samples: a data.frame providing the full range of trajectories from the model.
+It is in a long format where "Amount" gives the value for
+each metric in Anthro, Fire_excl_anthro, c, survival, recruitment, X, N,
+lambda, Sbar, Rbar, and lambda_bar, with a row for each
+combination of "MetricTypeID", "Replicate", "Year" and "LambdaPercentile"
+}
+
+If doSummary is FALSE and disturbance contains Year a data.frame with the
+output from \code{\link[=caribouPopGrowth]{caribouPopGrowth()}}
+
+If disturbance does not contain Year or is NULL a list with elements:
+\itemize{
+\item summary: a data.frame similar to the samples described above but with metrics
+c, survival, recruitment, X, lambda, Sbar, Rbar, and lambda_bar
+for scenarios with Anthro from 1-100
+}
 }
 \description{
-Simulate demograhic rates based on the National demographic - disturbance model
+Simulate demographic rates based on the National demographic - disturbance model
 If a disturbance scenario containing Years is supplied trajectories will show
-growth of a population over time based on the National demographic - disturbance model
+growth of a population over time based on the National demographic - disturbance model.
 }
+\details{
+This is a wrapper function that samples the coefficients from the National model,
+calculates demographic rates given those coefficients and the level of
+disturbance, projects population growth using \code{\link[=caribouPopGrowth]{caribouPopGrowth()}}, and returns
+summaries of the demographic rates. If the disturbance
+scenario includes a Year column \code{trajectoriesFromNational} projects
+population growth over time, and also returns sample demographic
+trajectories. If year is not provided, population growth is projected for one
+year, and sample trajectories are not returned.
+}
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
 \examples{
 trajectoriesFromNational()
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

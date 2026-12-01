@@ -2,40 +2,80 @@
 % Please edit documentation in R/plotCompareTrajectories.R
 \name{plotTrajectories}
 \alias{plotTrajectories}
-\title{TO DO: document plotTrajectories}
+\title{Plot Bayesian population model trajectories}
 \usage{
 plotTrajectories(
-  popMetrics,
-  reps = 35,
-  metrics = c("Anthro", "Sbar", "survival", "Rbar", "recruitment", "lambda_bar",
-    "lambda")
+  caribouBayesDemogMod,
+  replicates = 35,
+  metrics = c("Adult female survival", "Recruitment", "Adjusted recruitment",
+    "Population growth rate", "Female population size", "c", "Expected survival",
+    "Expected recruitment", "Expected adjusted recruitment", "Expected growth rate")
 )
 }
+\arguments{
+\item{caribouBayesDemogMod}{list. Caribou Bayesian demographic model results
+produced by calling \code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}}, \code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}}, or
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}}.}
+
+\item{replicates}{integer. Number of replicate populations. Ignored if
+samples not included in \code{caribouBayesDemogMod}.}
+
+\item{metrics}{character. A vector of Metrics to be included as facets
+in the plot.}
+}
 \description{
-TO DO: document plotTrajectories
+Plot Bayesian population model results including multiple sample trajectories
+to show variation within the model. If results include multiple populations
+each population is shown with a different colour.
+}
+\details{
+\code{plotTrajectories} and \code{plotCompareTrajectories} both plot Bayesian
+population model results over time but \code{plotTrajectories} creates a faceted
+plot of several metrics with the ability to show sample trajectories along
+with the overall model prediction. See \verb{[plotCompareTrajectories]} for
+displaying the results of \verb{[bayesianScenariosWorkflow()]}.
+}
+\examples{
+# trajectories from arbitrary demographic rates
+
+traj <- trajectoriesFromSummary(replicates = 35, N0 = 100,
+                        Rbar = data.frame(mean = 0.19, sd = 0.23, lower = 0.13,
+                                          upper = 0.27, Annual = 2010:2015, Year = 2010:2015,
+                                          PopulationName = "A"),
+                        Sbar = data.frame(mean = 0.94, sd = 0.61, lower = 0.86,
+                                          upper = 0.98, Annual = 2010:2015, Year = 2010:2015,
+                                          PopulationName = "A"),
+                        Riv = data.frame(R_iv_mean = 0.36, R_iv_shape = 2),
+                        Siv = data.frame(S_iv_mean = 0.63, S_iv_shape = 1.4),
+                        type = "bbou")
+plotTrajectories(traj)
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

@@ -12,16 +12,23 @@ trajectoriesFromSummary(
   Riv,
   Siv,
   type = "beta",
-  cPars = subset(getScenarioDefaults(), select = -iAnthro),
+  cPars = demographyDefaults(),
   doSummary = T,
   returnSamples = T,
   nthin = formals(bboutools::bb_fit_survival)$nthin,
   varPersists = T,
+  quiet = TRUE,
   ...
 )
 }
 \arguments{
-\item{replicates}{}
+\item{replicates}{integer. Number of replicate populations.}
+
+\item{N0}{number or dataframe. Optional. Initial population size(s). If NA
+(default) then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t)/s}. If a
+data frame N0 column is required, and PopulationName column is required if
+there is more than one row. Additional (optional) variation columns will be
+used by \code{\link[=addN0Variation]{addN0Variation()}}.}
 
 \item{Rbar, Sbar}{Mean and standard deviation of R_bar and S_bar over time. See \code{estimateBayesianRates()$parList} for expected form.}
 
@@ -29,42 +36,100 @@ trajectoriesFromSummary(
 
 \item{type}{The distribution of interannual variation varies between "beta" or "bbou" model types.}
 
+\item{cPars}{optional. Parameters for calculating composition survey bias term.}
+
 \item{doSummary}{logical. Default TRUE. If FALSE returns unprocessed outcomes from caribouPopGrowth.
 If TRUE returns summaries and (if returnSamples = T) sample trajectories from prepareTrajectories.}
 
 \item{returnSamples}{logical. If FALSE returns only summaries. If TRUE
 returns example trajectories as well.}
 
+\item{nthin}{integer. The number of the thinning rate.}
+
+\item{varPersists}{logical. If FALSE treats all variation as interannual variation.}
+
+\item{quiet}{logical. Whether to suppress jags model fitting console output,
+including progress bar}
+
 \item{...}{Additional arguments passed to \code{caribouPopGrowth}}
 }
 \value{
-a data.frame
+If doSummary is TRUE and returnSamples is TRUE a list with elements:
+\itemize{
+\item summary: a data.frame mean, lower (2.5\%) and upper (97.5\%) for each metric.
+\item samples: a data.frame providing the full range of trajectories from the model.
+It is in a long format where "Amount" gives the value for
+each metric in c, survival, recruitment, X, N,
+lambda, Sbar, Rbar, Xbar, and lambda_bar, with a row for each
+combination of "MetricTypeID", "Replicate", "Year", "LambdaPercentile"
+and PopulationName.
+\item surv_data and recruit_data: data.frames with recruitment and survival data
+\item popInfo: data.frame of population information including N0, PopulationName
+and c.
+}
+
+If doSummary is FALSE a data.frame with the output from \code{\link[=caribouPopGrowth]{caribouPopGrowth()}}
 }
 \description{
-Projections of population growth from demographic model summaries.
+Get sample trajectories and summaries from a model defined by a list of
+parameters. These parameters can come fitted Bayesian model using \code{estimateBayesianRates()$parList}
+or be specified arbitrarily. When parameters from a fitted Bayesian model are
+used, expected outcomes from \code{trajectoriesFromSummary} and
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}} are the same, but \code{trajectoriesFromSummary}
+projections do not include variation in interannual variation over time.
+}
+\details{
+TODO explain varPersists and adjust.mu and adjust.sd
+}
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
+\examples{
+# trajectories from arbitrary demographic rates
+
+traj <- trajectoriesFromSummary(replicates = 35, N0 = 100,
+                        Rbar = data.frame(mean = 0.19, sd = 0.23, lower = 0.13,
+                                          upper = 0.27, Annual = 2010:2015, Year = 2010:2015,
+                                          PopulationName = "A"),
+                        Sbar = data.frame(mean = 0.94, sd = 0.61, lower = 0.86,
+                                          upper = 0.98, Annual = 2010:2015, Year = 2010:2015,
+                                          PopulationName = "A"),
+                        Riv = data.frame(R_iv_mean = 0.36, R_iv_shape = 2),
+                        Siv = data.frame(S_iv_mean = 0.63, S_iv_shape = 1.4),
+                        type = "bbou")
+plotTrajectories(traj)
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

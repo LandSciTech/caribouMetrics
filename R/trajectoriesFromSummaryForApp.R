@@ -4,7 +4,7 @@
 #'
 #' @param addl_params a list of additional parameters for `caribouPopGrowth`
 #' @inheritParams caribouPopGrowth 
-#' @param replicates 
+#' @inheritParams getNationalCoefficients
 #' @param R_sd,S_sd standard deviation of R_bar and S_bar
 #' @param R_iv_mean,R_iv_shape,S_iv_mean,S_iv_shape define the mean and shape of the interannual variation
 #' @param scn_nm Scenario name
@@ -47,6 +47,14 @@ trajectoriesFromSummaryForApp <- function(numSteps, replicates, N0, R_bar, S_bar
   if(all(is.na(N0))){N0<-as.numeric(N0)}
   if(!is.numeric(N0) || !length(N0) %in% c(1,2)){
     stop("N0 is not a numeric with length 1 or 2")
+  }
+  
+  #Temporary fix: handle older way of specifying variation so that app still works. 
+  #Permanent fix will be changing app to use trajectoriesFromSummary
+  if (length(N0)==2){
+    Nvar <- addN0Variation(data.frame(N0=mean(N0),N.sd=mean(N0)^0.5,N.lower=N0[1],N.upper=N0[2],
+                                      replicate=seq(1:replicates)))
+    N0 <- Nvar$N0
   }
   
   if(type=="beta"){
@@ -106,8 +114,8 @@ trajectoriesFromSummaryForApp <- function(numSteps, replicates, N0, R_bar, S_bar
 #' If `dynamicRates = FALSE` then `R_samp` and `S_samp` are constant rates over
 #' time and their length is the number of populations. If `dynamicRates = TRUE`
 #' and `R_samp` and `S_samp` are vectors they represent the rate at each time
-#' step and there length should be equal to `numSteps`. If If `dynamicRates =
-#' TRUE` and `R_samp` and `S_samp` are matrices then rows represent populations
+#' step and there length should be equal to `numSteps`. If `dynamicRates = TRUE`
+#' and `R_samp` and `S_samp` are matrices then rows represent populations
 #' and columns represent timesteps, so cell `[i,j]` of the matrix is the rate
 #' for population i at timestep j
 #' 
@@ -141,11 +149,18 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
     R_use <- na.omit(R_use)
     S_use <- na.omit(S_use)
     if (ts == 1) {
-      if(length(N0) == 1){
-        N0 <- rep(N0, nrow(R_use))
-      } else if (length(N0) == 2) {
-        N0 <- seq(from = N0[1], to = N0[2], by  = 1) %>% round() %>% 
-          sample(size = nrow(R_use), replace = TRUE)
+      
+      if(length(unique(N0)) == 1){
+        N0 <- rep(unique(N0), nrow(R_use))
+      } else if(inherits(N0, "data.frame")){
+        N0 <- addN0Variation(N0)$N0
+      }
+      if (length(N0) != nrow(R_use)) {
+        stop("The length of N0 and R_samp do not match.",
+             " To add N0 variation specify a data frame that addN0Variation() can use.")
+        
+        #N0 <- seq(from = N0[1], to = N0[2], by  = 1) %>% round() %>% 
+        #  sample(size = nrow(R_use), replace = TRUE)
       }
       
       out <- caribouPopGrowth(N0,

@@ -8,18 +8,16 @@
 #' @param recruit_data either a path to a csv file or a recruitment data table in bboutools format.
 #' @param disturbance either a path to a csv file or a dataframe containing the
 #'   columns "Anthro","Fire_excl_anthro", and "Year".
-#' @param priors a list of model priors. If disturbance is NA, this should be list(priors_survival=c(...),priors_recruitment=c(...)); see `bboutools::bb_priors_survival` and `bboutools::bb_priors_recruitment` for details.
-#'               If disturbance is not NA, see [betaNationalPriors()] for details.
 #' @param startYear,endYear year defining the beginning of the observation
 #'   period and the end of the projection period.
-#' @param niters integer. The number of iterations per chain after thinning and burn-in.
-#' @param nthin integer. The number of the thinning rate.
-#' @param returnSamples logical. If F returns only summaries. If T returns example trajectories.
+#' @inheritParams estimateBayesianRates
+#' @param returnSamples logical. If FALSE returns only summaries. If TRUE returns example trajectories.
 #' @inheritParams caribouPopGrowth
 #' @param inputList an optional list of inputs with names matching the above. If
 #'   an argument is included in this list it will override the named argument.
-#' @param niters A whole number of the number of iterations per chain after thinning and burn-in.
 #'
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
 #' @return a list with elements:
 #'   * result: a list of model results:
 #'     * summary: a data.frame
@@ -72,6 +70,7 @@ bayesianTrajectoryWorkflow <- function(surv_data = bboudata::bbousurv_a,
                        inputList = list(),
                        niters=formals(bboutools::bb_fit_survival)$niters,
                        nthin=formals(bboutools::bb_fit_survival)$nthin,
+                       quiet = TRUE,
                        ...) {
   
   if(any(c("survData", "ageRatio", "Niter", "Nthin") %in% names(match.call()))){
@@ -123,28 +122,36 @@ bayesianTrajectoryWorkflow <- function(surv_data = bboudata::bbousurv_a,
     testTable(disturbance, c("Year", "Anthro", "Fire_excl_anthro"))
   }
 
-  surv_data$Month[is.na(surv_data$StartTotal)]<-NA;surv_data<-unique(surv_data)
-  recruit_data$Month[is.na(recruit_data$Cows)]<-NA;recruit_data$Day[is.na(recruit_data$Cows)]<-NA;recruit_data<-unique(recruit_data)
+  surv_data$StartTotal[is.na(surv_data$MortalitiesCertain)] = NA
   
+  surv_data <- setBbouNAs(surv_data)
+  recruit_data <- setBbouNAs(recruit_data)
+
   bboudata::bbd_chk_data_survival(surv_data, allow_missing = TRUE, multi_population = TRUE)
   bboudata::bbd_chk_data_recruitment(recruit_data, allow_missing=TRUE, multi_population = TRUE)
   
   # Get start and end years from data
+  # Use CaribouYear to determine start and end
+  surv_data <-getCaribouYear(surv_data)
   if(is.null(inp$startYear)){
-    inp$startYear <- min(surv_data$Year)
+    inp$startYear <- min(surv_data$CaribouYear)
   }
 
   if(is.null(inp$endYear)||is.infinite(inp$endYear)){
     if(!is.null(disturbance)){
       inp$endYear <- max(disturbance$Year)
-    }else{inp$endYear <- max(surv_data$Year);distYrs =surv_data$Year}
+    }else{inp$endYear <- max(surv_data$CaribouYear);distYrs =surv_data$CaribouYear}
   }else{
     distYrs = seq(startYear,endYear)
   }
 
   if(!is.null(disturbance)){
-    disturbance <- merge(data.frame(Year = seq(inp$startYear, inp$endYear)),
-                         disturbance, by = "Year", all.x = T)
+    distM <- data.frame(Year = seq(inp$startYear, inp$endYear))
+    if(hasName(disturbance,"PopulationName")){
+      distM <- merge(distM,data.frame(PopulationName=unique(disturbance$PopulationName)))
+    }
+    disturbance <- merge(distM, disturbance, all.x = T)
+    
     if (anyNA(select(disturbance, "Anthro", "Fire_excl_anthro"))) {
       warning(
         "Years ",
@@ -154,7 +161,13 @@ bayesianTrajectoryWorkflow <- function(surv_data = bboudata::bbousurv_a,
         "Anthro will be filled from the next year with data and fire will be fill with 0s"
       )
       
-      disturbance <- tidyr::fill(disturbance, Anthro, .direction = "downup") %>%
+      if(hasName(disturbance,"PopulationName")){
+        disturbance <- tidyr::fill(disturbance, Anthro, .by = PopulationName, .direction = "downup")
+      }else{
+        disturbance <- tidyr::fill(disturbance, Anthro, .direction = "downup")
+      }
+
+      disturbance <- disturbance %>%
         mutate(
           Fire_excl_anthro = tidyr::replace_na(Fire_excl_anthro, 0),
           Total_dist = Fire_excl_anthro + Anthro
@@ -167,58 +180,58 @@ bayesianTrajectoryWorkflow <- function(surv_data = bboudata::bbousurv_a,
     }
     distYrs = disturbance$Year
   }else if(!is.null(inp$endYear) && is.finite(inp$endYear)){
-    distYrs = surv_data$Year
+    distYrs = seq(min(surv_data$CaribouYear),inp$endYear)
   }
   ################
   # Survival data checking and fill missing yrs
-  surv_data <- surv_data
-
   # check that year range is within data - model will run either way
-  if (inp$endYear < max(surv_data$Year) | inp$startYear < min(surv_data$Year)) {
+  
+  if (inp$endYear < max(surv_data$CaribouYear) | inp$startYear > min(surv_data$CaribouYear)) {
     warning(c("requested year range: ", inp$startYear, " - ", inp$endYear, " does not match survival data",
-              c(" year range:", "  ", min(surv_data$Year), " - ", max(surv_data$Year))))
+              c(" year range:", "  ", min(surv_data$CaribouYear), " - ", max(surv_data$CaribouYear))))
   }
-  surv_data <- subset(surv_data, surv_data$Year <= inp$endYear & surv_data$Year >= inp$startYear)
+  surv_data <- subset(surv_data, surv_data$CaribouYear <= inp$endYear & surv_data$CaribouYear >= inp$startYear)
   if(nrow(surv_data) == 0){
     stop("None of the survival data is within the requested year range",
          call. = FALSE)
   }
-  yrs_surv_missing <- setdiff(c(inp$startYear:max(surv_data$Year)),
-                             unique(surv_data$Year))
+  
+  yrs_surv_missing <- setdiff(c(inp$startYear:max(surv_data$CaribouYear)),
+                             unique(surv_data$CaribouYear))
   # check that year range is within data - model will run either way
   if (length(yrs_surv_missing) > 0) {
-    warning("missing years of recruitment data:", " ", 
+    warning("missing years of survival data:", " ", 
             paste0(yrs_surv_missing, collapse = ", "), 
             call. = FALSE) 
   }
 
-  #add missing surv yrs
-  surv_data_add = expand.grid(Year=union(distYrs,surv_data$Year),Month=unique(surv_data$Month),PopulationName=unique(surv_data$PopulationName))
-  surv_data=merge(surv_data,surv_data_add,all.x=T,all.y=T)
-
+  surv_data <- addMissingYears(surv_data,union(distYrs,surv_data$CaribouYear))
+  
   #dups = table(subset(surv_data,select=c(Year,Month,PopulationName)))
   
   ###################
   # Recruitment data checking and fill missing yrs
-  recruit_data <- recruit_data
-  
+
+  recruit_data <- getCaribouYear(recruit_data)
   # check that year range is within data - model will run either way
-  if (inp$endYear < max(recruit_data$Year) | inp$startYear < min(recruit_data$Year)) {
+
+  if (inp$endYear < max(recruit_data$CaribouYear) | inp$startYear > min(recruit_data$CaribouYear)) {
     
     warning(c("requested year range: ", inp$startYear, " - ", inp$endYear, " does not match recruitment data",
-              c(" year range:", "  ", min(recruit_data$Year), " - ", max(recruit_data$Year))), 
+              c(" year range:", "  ", min(recruit_data$CaribouYear), " - ", max(recruit_data$CaribouYear))), 
             call. = FALSE)
   }
   
-  recruit_data <- subset(recruit_data, recruit_data$Year <= inp$endYear & recruit_data$Year >= inp$startYear)
+  recruit_data <- subset(recruit_data, recruit_data$CaribouYear <= inp$endYear &
+                           recruit_data$CaribouYear >= inp$startYear)
   
   if(nrow(recruit_data) == 0){
     stop("None of the recruitment data is within the requested year range",
          call. = FALSE)
   }
   
-  yrs_rec_missing <- setdiff(c(inp$startYear:max(recruit_data$Year)),
-                             unique(recruit_data$Year))
+  yrs_rec_missing <- setdiff(c(inp$startYear:max(recruit_data$CaribouYear)),
+                             unique(recruit_data$CaribouYear))
   # check that year range is within data - model will run either way
   if (length(yrs_rec_missing) > 0) {
     warning("missing years of recruitment data:", " ", 
@@ -227,15 +240,15 @@ bayesianTrajectoryWorkflow <- function(surv_data = bboudata::bbousurv_a,
   }
 
   #add missing recruit yrs
-  recruit_data_add = expand.grid(Year=union(distYrs,recruit_data$Year),PopulationName=unique(recruit_data$PopulationName))
-  recruit_data=merge(recruit_data,recruit_data_add,all.x=T,all.y=T)
+  recruit_data <- addMissingYears(recruit_data,union(distYrs,recruit_data$CaribouYear))
 
   ##################
   #fit models
   bbouResults = estimateBayesianRates(surv_data, recruit_data,N0,disturbance,priors=priors,
-                                     return_mcmc=T,shiny_progress=F,niters=niters,nthin=nthin)
+                                     return_mcmc=T,shiny_progress=F,niters=niters,nthin=nthin,
+                                     quiet = quiet)
   #get output trajectories
-  rr <- trajectoriesFromBayesian(bbouResults, cPars = priors,
+  rr <- trajectoriesFromBayesian(bbouResults, cPars = priors, N0 = N0,
                                     returnSamples = returnSamples, ...)
   
   return(list(result = rr, 

@@ -1,14 +1,22 @@
 # Copyright 2025 His Majesty the King in Right of Canada as represented by the Minister of the Environment
 # License GPL-3
 
-#' Plot Bayesian population model results
+#' Plot and compare Bayesian population model results
 #'
 #' Plot Bayesian population model results, with (optionally) the 
-#' distribution of outcomes from the initial model, local observations, and true local state for comparison. 
+#' distribution of outcomes from the initial model, local observations, 
+#' and true local state for comparison. 
+#' 
+#' `plotCompareTrajectories` and `plotTrajectories` both plot Bayesian
+#' population model results over time but `plotCompareTrajectories` can to show
+#' results of the whole `[bayesianScenariosWorkflow()]` including simulation of
+#' observations, model fit and comparison to an initial model. See
+#' `[plotTrajectories()]` the ability to show multiple sample trajectories from
+#' one model
 #'
 #' @param modTables list. A list of model results tables created using
 #'   `[compareTrajectories()]`.
-#' @param parameter character. Which parameter to plot, if more than one, a list
+#' @param metric character. Which metric to plot, if more than one, a list
 #'   of plots is returned.
 #' @param lowBound,highBound numeric. Lower and upper y axis limits
 #' @param facetVars character. Optional. Vector of column names to facet by
@@ -18,7 +26,7 @@
 #' @param breakInterval number. How many years between x tick marks?
 #' @param typeLabels vector of two labels. Default c("Bayesian","initial"). Names of models to be compared.
 #'
-#' @return a ggplot object or list of ggplot objects if a vector of parameters
+#' @return a ggplot object or list of ggplot objects if a vector of metrics
 #'   was given.
 #' @export
 #' 
@@ -37,26 +45,27 @@
 #' out_tbl <- compareTrajectories(out, exData = simO$exData, paramTable = simO$paramTable,
 #'                            simInitial = trajectoriesFromNational())
 #'
-#' plotCompareTrajectories(out_tbl, parameter = "Recruitment")
-plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBound = 1,
+#' plotCompareTrajectories(out_tbl, metric = "Recruitment")
+plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound = 1,
                    facetVars = NULL, labFontSize = 14, legendPosition="right",breakInterval=1,
                    typeLabels = c("Bayesian","initial")) {
-  # modTables= posteriorResult; parameter = "Recruitment"; lowBound=0; highBound = 0.85
+  # modTables= posteriorResult; metric = "Recruitment"; lowBound=0; highBound = 0.85
   # legendPosition="none";breakInterval=breakInterval;labFontSize=labFontSize
   # facetVars = NULL
   
-  if(length(parameter) > 1){
-    allPlots <- lapply(parameter, function(x) {
+  if(length(metric) > 1){
+    allPlots <- lapply(metric, function(x) {
       plotCompareTrajectories(modTables, x,  lowBound, highBound, facetVars, labFontSize)
     })
     
-    names(allPlots) <- parameter
+    names(allPlots) <- metric
     return(allPlots)
   }
   
   allRes <- modTables$rr.summary.all
   obs <- modTables$obs.all
   simRange <- modTables$sim.all
+  if(!is.null(simRange)&&nrow(simRange)==0){simRange=NULL}
   
   if(is.null(facetVars)&&length(unique(allRes$PopulationName))>1){
     facetVars = "PopulationName"
@@ -74,14 +83,14 @@ plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBoun
     "Expected survival","Expected recruitment","Expected adjusted recruitment","Expected growth rate"
   )
   
-  if(!parameter %in% exp_param_nms){
-    stop("parameter ", parameter, " is not one of the expected values: '",
+  if(!metric %in% exp_param_nms){
+    stop("metric ", metric, " is not one of the expected values: '",
          paste0(exp_param_nms, collapse = "', '"), call. = FALSE)
   }
 
-  testTable(allRes, req_col_names = c("Year", "Parameter", "Mean", 
+  testTable(allRes, req_col_names = c("Year", "Metric", "Mean", 
                                       "lower", "upper"),
-            acc_vals = list(Parameter = exp_param_nms))
+            acc_vals = list(Metric = exp_param_nms))
   
   if (is.null(facetVars)) {
     titleFontSize <- 16*labFontSize/14
@@ -94,20 +103,20 @@ plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBoun
     }
   }
 
-  df <- subset(allRes, allRes$Parameter == parameter)
+  df <- subset(allRes, allRes$Metric == metric)
   
   if (nrow(df) < 1) {
-    stop("The parameter: ", parameter, " is not present in the data provided")
+    stop("The metric: ", metric, " is not present in the data provided")
   }
   
   if (!is.null(obs)) {
-    pr <- parameter
-    obs <- subset(obs, Parameter == pr)
+    pr <- metric
+    obs <- subset(obs, Metric == pr)
   }
   
   if(!is.null(simRange)){
-    pr <- parameter
-    simRange <- subset(simRange, Parameter == pr)
+    pr <- metric
+    simRange <- subset(simRange, Metric == pr)
     if(nrow(simRange) == 0){
      simRange <- NULL  
     }
@@ -135,7 +144,7 @@ plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBoun
     
     dups <- df %>% count(Year, grp) %>% filter(n > 1)
     if(nrow(dups) > 0){
-      warning("modTables contains duplicate observations of the same parameter,",
+      warning("modTables contains duplicate observations of the same metric,",
               " year and type (eg observed or simulated). If there are multiple",
               " scenarios identify them using the facetVars")
     }
@@ -146,7 +155,7 @@ plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBoun
     x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]))
   }
   x2 <- x1 + ggplot2::theme_classic() + ggplot2::xlab("Year") +
-    ggplot2::ylab(parameter) +
+    ggplot2::ylab(metric) +
     ggplot2::geom_line(ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]), 
                        linewidth = 1.75) +
     ggplot2::scale_color_discrete(type=pal2, name = NULL)+
@@ -194,38 +203,117 @@ plotCompareTrajectories <- function(modTables, parameter, lowBound = 0, highBoun
                                      labeller = "label_both")
     } else {
       x2 <- x2 + ggplot2::facet_wrap(as.formula(paste0("~", facetVars[1])),
-                                     labeller = "label_both")
+                                     labeller = "label_value")
     }
   }
-  if (grepl("growth rate",parameter,fixed=T)) {
+  if (grepl("growth rate",metric,fixed=T)) {
     x2 <- x2 + ggplot2::geom_hline(yintercept = 1, color = "black")
   }
   
   x2
 }
 
-#' TO DO: document plotTrajectories
-#' 
+#' Plot Bayesian population model trajectories
+#'
+#' Plot Bayesian population model results including multiple sample trajectories
+#' to show variation within the model. If results include multiple populations
+#' each population is shown with a different colour.
+#'
+#' `plotTrajectories` and `plotCompareTrajectories` both plot Bayesian
+#' population model results over time but `plotTrajectories` creates a faceted
+#' plot of several metrics with the ability to show sample trajectories along
+#' with the overall model prediction. See `[plotCompareTrajectories]` for
+#' displaying the results of `[bayesianScenariosWorkflow()]`.
+#'
+#' @param caribouBayesDemogMod list. Caribou Bayesian demographic model results
+#'   produced by calling [bayesianTrajectoryWorkflow()],
+#'   [trajectoriesFromNational()], [trajectoriesFromBayesian()], or
+#'   [trajectoriesFromSummary()].
+#' @param replicates integer. Number of replicate populations. Ignored if
+#'   samples not included in `caribouBayesDemogMod`.
+#' @param metrics character. A vector of Metrics to be included as facets
+#'   in the plot.
+#'
 #' @export
 #' 
 #' @family demography
-plotTrajectories <- function(popMetrics,reps=35,metrics = c("Anthro", "Sbar","survival","Rbar","recruitment", "lambda_bar", "lambda")){
-  popMetrics$summary <- popMetrics$summary %>%
-    filter(MetricTypeID %in% metrics)
-  names <- popMetrics$summary %>% select(MetricTypeID,Parameter) %>% unique()
-  popMetrics$samples <- popMetrics$samples %>%
-    filter(MetricTypeID %in% metrics) %>%
-    merge(names) %>%
-    filter(as.numeric(as.factor(Replicate))<=reps)
-  proj <- ggplot(data = popMetrics$summary,
-                 aes(x=Year,y=Mean,ymin=lower,ymax=upper))+
-    geom_ribbon(fill="grey") +
-    geom_line(colour="black",linewidth=2)+
-    geom_line(data=popMetrics$samples,
-              aes(x=Year,y=Amount,colour=Replicate,group=Replicate), inherit.aes = FALSE) +
-    facet_wrap(~Parameter, scales = "free") +
-    ylab("")+
-    theme(legend.position = "none")
+#'
+#' @examples
+#' # trajectories from arbitrary demographic rates
+#'
+#' traj <- trajectoriesFromSummary(replicates = 35, N0 = 100,
+#'                         Rbar = data.frame(mean = 0.19, sd = 0.23, lower = 0.13,
+#'                                           upper = 0.27, Annual = 2010:2015, Year = 2010:2015,
+#'                                           PopulationName = "A"),
+#'                         Sbar = data.frame(mean = 0.94, sd = 0.61, lower = 0.86,
+#'                                           upper = 0.98, Annual = 2010:2015, Year = 2010:2015,
+#'                                           PopulationName = "A"),
+#'                         Riv = data.frame(R_iv_mean = 0.36, R_iv_shape = 2),
+#'                         Siv = data.frame(S_iv_mean = 0.63, S_iv_shape = 1.4),
+#'                         type = "bbou")
+#' plotTrajectories(traj)
+
+plotTrajectories <- function(caribouBayesDemogMod,
+                             replicates = 35,
+                             metrics = c("Adult female survival","Recruitment","Adjusted recruitment",
+                                         "Population growth rate","Female population size","c",
+                                         "Expected survival","Expected recruitment",
+                                         "Expected adjusted recruitment","Expected growth rate")){
+  if(!hasName(caribouBayesDemogMod, "summary")){
+    stop("caribouBayesDemogMod must contain a summary table.")
+  }
+  
+  no_match <- setdiff(metrics, unique(caribouBayesDemogMod$summary$Metric))
+  if(length(no_match) > 0){
+    stop(paste0(no_match, collapse = ", "), " metrics do not match the expected metrics")
+  }
+  
+  caribouBayesDemogMod$summary <- caribouBayesDemogMod$summary %>%
+    filter(Metric %in% metrics)
+  names <- caribouBayesDemogMod$summary %>% select(MetricTypeID, Metric) %>% unique()
+  
+  base <- ggplot2::ggplot(data = caribouBayesDemogMod$summary)+
+    ggplot2::facet_wrap(~Metric, scales = "free") +
+    ggplot2::ylab("")
+  
+  if(hasName(caribouBayesDemogMod,"samples")){
+    caribouBayesDemogMod$samples <- caribouBayesDemogMod$samples %>%
+      filter(Metric %in% metrics) %>%
+      merge(names) %>%
+      filter(as.numeric(as.factor(Replicate))<=replicates)
+    
+    if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2){
+      proj_samp <- base+
+        ggplot2::geom_line(data=caribouBayesDemogMod$samples,
+                           ggplot2::aes(x=Year,y=Amount,colour=Replicate,group=Replicate), 
+                           inherit.aes = FALSE)   
+    } else {
+      proj_samp <- base+
+        ggplot2::geom_line(data=caribouBayesDemogMod$samples,
+                           ggplot2::aes(x=Year,y=Amount,colour=PopulationName, 
+                                        group=interaction(Replicate, PopulationName)), 
+                           inherit.aes = FALSE, alpha = 0.6) 
+    }
+  } else {
+    proj_samp <- base
+  }
+  
+  if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2){
+    proj <- proj_samp+
+      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper)+
+      ggplot2::geom_ribbon(fill="grey", alpha = 0.4) +
+      ggplot2::geom_line(colour="black",linewidth=2)+
+      ggplot2::theme(legend.position = "none")
+  } else {
+    proj <- proj_samp+
+      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper, 
+                   group = PopulationName, colour = PopulationName, 
+                   fill = PopulationName)+
+      ggplot2::geom_ribbon(alpha = 0.2) +
+      ggplot2::geom_line(linewidth=2)
+  }
+  
   proj
+  
 }
 

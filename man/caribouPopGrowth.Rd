@@ -24,12 +24,12 @@ caribouPopGrowth(
   interannualVar = list(R_CV = 0.46, S_CV = 0.08696),
   probOption = "binomial",
   progress = interactive(),
-  warn = T
+  warn = TRUE
 )
 }
 \arguments{
 \item{N0}{Number or vector of numbers. Initial population size for one or
-more sample populations. If NA then population growth rate is $\lambda_t=S_t*(1+cR_t)/s$.}
+more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}.}
 
 \item{numSteps}{Number. Number of years to project.}
 
@@ -73,6 +73,9 @@ Set to \code{FALSE} to ignore interannual variability.}
 "matchJohnson2020". See description for details.}
 
 \item{progress}{Logical. Should progress updates be shown?}
+
+\item{warn}{Logical. Should warnings be shown when values are forced to be
+within required boundaries?}
 }
 \value{
 A data.frame of population size (\code{N}), expected growth rate
@@ -97,7 +100,7 @@ discrete numbers of animals used by \href{https://doi.org/10.1002/eap.2816}{Stew
 If R_annual and S_annual are provided, interannual variation in survival and
 recruitment is modelled as in a logistic glmm with random effect of year.
 
-If initial populations size N0 is NA then population growth rate is $\lambda_t=S_t*(1+cR_t/s)$.
+If initial populations size N0 is NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}.
 In this case density dependence (P_0,P_K,a,b,K,r_max) and demographic stochasticity (probOption) are ignored.
 
 See \code{vignette("caribouDemography")}
@@ -113,7 +116,7 @@ Dyson, M., Endicott, S., Simpkins, C., Turner, J. W., Avery-Gomm, S.,
 Johnson, C. A., Leblond, M., Neilson, E. W., Rempel, R., Wiebe, P. A.,
 Baltzer, J. L., Stewart, F. E. C., & Hughes, J. (in press).
 Effective conservation decisions require models designed for purpose:
-a case study of boreal caribou in Ontario’s Ring of Fire.
+a case study of boreal caribou in Ontario's Ring of Fire.
 Ecology and Evolution In press: \url{https://doi.org/10.1101/2022.06.01.494350}
 
 Hughes, J., Endicott, S., Calvert, A.M. and Johnson, C.A., 2025.
@@ -136,26 +139,29 @@ Applications, 33(3), p.e2816. \url{https://doi.org/10.1002/eap.2816}
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

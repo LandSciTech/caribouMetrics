@@ -38,10 +38,16 @@
 bayesianScenariosWorkflow <- function(scns, simInitial,ePars=list(collarOnTime=4,collarOffTime=3,collarNumYears=4),Rep=NULL,
                       printProgress = FALSE,priors="default",
                       niters=formals(bboutools::bb_fit_survival)$niters,nthin=formals(bboutools::bb_fit_survival)$nthin,
-                      returnSamples=F,...) {
+                      returnSamples=F, quiet = TRUE, ...) {
   
   # ePars=eParsIn;simInitial=simBig;printProgress=F;niters = formals(bboutools::bb_fit_survival)$niters)
-  scns <- getScenarioDefaults(scns)
+
+  if(hasName(simInitial,"samples")){
+    scns <- getScenarioDefaults(scns,includeNational=F)
+  }else{
+    scns <- getScenarioDefaults(scns)
+  }
+  
   errorLog <- vector(mode = "list", length = nrow(scns))
   rr.summary.all <- vector(mode = "list", length = nrow(scns))
   sim.all <- vector(mode = "list", length = nrow(scns))
@@ -65,7 +71,7 @@ bayesianScenariosWorkflow <- function(scns, simInitial,ePars=list(collarOnTime=4
                 "supplied as trajectories in simulateObservations and rQuantile ",
                 "and sQuantile will be ignored")
       }
-      if(cs$sSlopeMod !=1 | cs$rSlopeMod != 1){
+      if(any(c("rSlopeMod", "sSlopeMod") %in% names(cs))){
         warning("scns includes parameters for National model trajectories and ",
                 "simInitial includes samples. simInitial$samples will be ",
                 "supplied as trajectories in simulateObservations and rSlopeMod ",
@@ -110,7 +116,8 @@ bayesianScenariosWorkflow <- function(scns, simInitial,ePars=list(collarOnTime=4
       surv_data = oo$simSurvObs, recruit_data = oo$simRecruitObs,
       disturbance = oo$simDisturbance,
       priors = priors, startYear = oo$minYr, endYear = oo$maxYr,
-      N0 = cs$N0,niters=niters,nthin=nthin,returnSamples=returnSamples,...))
+      N0 = getN0Pars(cs),niters=niters,nthin=nthin,returnSamples=returnSamples, 
+      quiet = quiet, ...))
 
     if (inherits(out, "try-error")) {
       errorLog[[p]] <- list(cs = cs, error = out)

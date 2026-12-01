@@ -2,11 +2,11 @@
 % Please edit documentation in R/plotCompareTrajectories.R
 \name{plotCompareTrajectories}
 \alias{plotCompareTrajectories}
-\title{Plot Bayesian population model results}
+\title{Plot and compare Bayesian population model results}
 \usage{
 plotCompareTrajectories(
   modTables,
-  parameter,
+  metric,
   lowBound = 0,
   highBound = 1,
   facetVars = NULL,
@@ -20,7 +20,7 @@ plotCompareTrajectories(
 \item{modTables}{list. A list of model results tables created using
 \verb{[compareTrajectories()]}.}
 
-\item{parameter}{character. Which parameter to plot, if more than one, a list
+\item{metric}{character. Which metric to plot, if more than one, a list
 of plots is returned.}
 
 \item{lowBound, highBound}{numeric. Lower and upper y axis limits}
@@ -37,12 +37,21 @@ facets. Font size is 10 pt if facets are used.}
 \item{typeLabels}{vector of two labels. Default c("Bayesian","initial"). Names of models to be compared.}
 }
 \value{
-a ggplot object or list of ggplot objects if a vector of parameters
+a ggplot object or list of ggplot objects if a vector of metrics
 was given.
 }
 \description{
 Plot Bayesian population model results, with (optionally) the
-distribution of outcomes from the initial model, local observations, and true local state for comparison.
+distribution of outcomes from the initial model, local observations,
+and true local state for comparison.
+}
+\details{
+\code{plotCompareTrajectories} and \code{plotTrajectories} both plot Bayesian
+population model results over time but \code{plotCompareTrajectories} can to show
+results of the whole \verb{[bayesianScenariosWorkflow()]} including simulation of
+observations, model fit and comparison to an initial model. See
+\verb{[plotTrajectories()]} the ability to show multiple sample trajectories from
+one model
 }
 \examples{
 scns <- getScenarioDefaults(projYears = 10, obsYears = 10,
@@ -58,30 +67,33 @@ out <- bayesianTrajectoryWorkflow(surv_data = simO$simSurvObs, recruit_data = si
 out_tbl <- compareTrajectories(out, exData = simO$exData, paramTable = simO$paramTable,
                            simInitial = trajectoriesFromNational())
 
-plotCompareTrajectories(out_tbl, parameter = "Recruitment")
+plotCompareTrajectories(out_tbl, metric = "Recruitment")
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

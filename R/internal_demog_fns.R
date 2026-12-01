@@ -3,7 +3,7 @@
 # Helpers for table format conversion --------------------------------------------------
 #' Format trajectory tables
 #'
-#' @param pars 
+#' @param trajectories data.frame containing trajectories created by `simulateTrajectoriesFromPosterior`
 #'
 #' @returns convertTrajectories: formatted tables
 #' @export
@@ -11,13 +11,13 @@
 #' @rdname simulateTrajectoriesFromPosterior
 #' 
 
-convertTrajectories<-function(pars){
+convertTrajectories<-function(trajectories){
   #converts output from simPopsOverTime to alternate form
-  #pars = trajectories
-  if(!hasName(pars,"lamPercentile")){
-    pars$lamPercentile=NA
+  #trajectories = trajectories
+  if(!hasName(trajectories,"lamPercentile")){
+    trajectories$lamPercentile=NA
   }
-  if(!hasName(pars,"c")){pars$c=NA}
+  if(!hasName(trajectories,"c")){trajectories$c=NA}
 
   nameChange <- data.frame(inName=c("id","lamPercentile", "Year","PopulationName","Anthro", "Fire_excl_anthro","c",
                                     "S_t", "R_t", "X_t", "N",
@@ -25,11 +25,11 @@ convertTrajectories<-function(pars){
                            outName=c("Replicate","LambdaPercentile","Year", "PopulationName","Anthro", "Fire_excl_anthro","c", 
                                      "survival","recruitment","X", "N", "lambda","Sbar","Rbar","Xbar","Nbar","lambda_bar"))
   
-  if(!hasName(pars,"lambdaE_bar")){
-    pars$lambdaE_bar = pars$lambdaE
+  if(!hasName(trajectories,"lambdaE_bar")){
+    trajectories$lambdaE_bar = trajectories$lambdaE
   }
-  nameChange <-subset(nameChange,is.element(inName,names(pars)))
-  fds <- subset(pars, select = nameChange$inName)
+  nameChange <-subset(nameChange,is.element(inName,names(trajectories)))
+  fds <- subset(trajectories, select = nameChange$inName)
   names(fds) <- nameChange$outName
   
   if(hasName(fds,"Anthro")){
@@ -43,7 +43,7 @@ convertTrajectories<-function(pars){
   fds$MetricTypeID <- as.character(fds$MetricTypeID)
   fds$Replicate <- paste0("x", fds$Replicate)
   
-  if(!hasName(pars,"lamPercentile")){
+  if(!hasName(trajectories,"lamPercentile")){
     fds$LambdaPercentile=NULL
   }
   return(fds)
@@ -51,36 +51,40 @@ convertTrajectories<-function(pars){
 
 #' Get 95% prediction intervals from trajectories
 #'
-#' @param pars 
-#' @param returnSamples 
+#' @inheritParams convertTrajectories 
+#' @param returnSamples logical. Should samples table be returned as well as 
+#'   summary?
 #'
-#' @returns summarizeTrajectories:
+#' @returns summarizeTrajectories: a list containing "summary" with a summary
+#'   table of trajectories and, if `returnSamples = TRUE`, "samples" with the
+#'   sample table
 #' @export
 #' @family demography
 #'
 #' @rdname simulateTrajectoriesFromPosterior
-summarizeTrajectories <- function(pars,returnSamples=T){
+summarizeTrajectories <- function(trajectories,returnSamples=T){
 
-  if(hasName(pars,"AnthroID")){  
-    simSum <- pars  %>%
+  if(hasName(trajectories,"AnthroID")){  
+    simSum <- trajectories  %>%
       group_by(Year,PopulationName,MetricTypeID,AnthroID,Fire_excl_anthroID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
                 upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
   }else{
-    simSum <- pars  %>%
+    simSum <- trajectories  %>%
       group_by(Year,PopulationName,MetricTypeID) %>%
       summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
                 upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
   }  
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
                                       "Sbar","Rbar","Xbar","lambda_bar"),
-                     Parameter = c("Adult female survival","Recruitment","Adjusted recruitment",
+                     Metric = c("Adult female survival","Recruitment","Adjusted recruitment",
                                    "Population growth rate","Female population size","c",
                                    "Expected survival","Expected recruitment","Expected adjusted recruitment","Expected growth rate"
                                    ))
   simSum=merge(simSum,names)
+  trajectories <- merge(trajectories, names, all.x = TRUE)
   if (returnSamples){
-    simBig <- list(summary = simSum, samples = pars)
+    simBig <- list(summary = simSum, samples = trajectories)
   } else {
     simBig <- list(summary = simSum)
   }
@@ -162,9 +166,12 @@ simTrajectory <- function(numYears, covariates, survivalModelNumber = "M1",
     "Precision" %in% names(popGrowthParsSmall$coefSamples_Recruitment$coefValues)
   # at each time,  sample demographic rates and project, save results
   
+  N0 <- unique(getN0Pars(N0))
   
-  pars <- data.frame(N0 = N0)
-  
+  if(nrow(N0)>1){
+    stop("simTrajectory expects a single value for N0.")
+  }
+
   # sample rates with covariates from each timestep
   rateSamples <- estimateNationalRates(
     covTable = covariates,
@@ -174,12 +181,14 @@ simTrajectory <- function(numYears, covariates, survivalModelNumber = "M1",
   )[1:nrow(covariates),] # only using the first replicate but doesn't work with just 1
   
   #set bias correction term for each example population - constant over time.
-  bc = unique(subset(rateSamples,select=replicate))
-  nr=nrow(bc)
-  c = compositionBiasCorrection(q=runif(nr,qMin,qMax),w=cowMult,
+  bc <- unique(subset(rateSamples,select=replicate))
+  bc <- merge(bc,N0)
+  bc <- addN0Variation(bc)
+  nr <- nrow(bc)
+  c <- compositionBiasCorrection(q=runif(nr,qMin,qMax),w=cowMult,
                                    u=runif(nr,uMin,uMax),z=runif(nr,zMin,zMax))
 
-  popMetrics <- simPopsOverTime(N0, numSteps = numYears, R_samp = rateSamples$R_bar,
+  popMetrics <- simPopsOverTime(bc$N0, numSteps = numYears, R_samp = rateSamples$R_bar,
                               S_samp = rateSamples$S_bar, 
                               interannualVar = interannualVar,
                               dynamicRates = TRUE,
@@ -194,11 +203,138 @@ simTrajectory <- function(numYears, covariates, survivalModelNumber = "M1",
   return(popMetrics)
 }
 
+
+
+#' Add variation to initial population size
+#'
+#' Applies stochastic variation to initial population size estimates (`N0`).
+#' If uncertainty columns are present, a new value of `N0` is sampled for each
+#' row. When `N.sd` is provided, variation is sampled from either a Poisson
+#' distribution (if `N.sd = sqrt(N0)`) or a truncated Normal distribution. When
+#' `N.lower` and `N.upper` are provided, variation is sampled from a Uniform
+#' distribution bounded by those values. Sampled values are rounded to
+#' integers and constrained to any specified lower and upper bounds.
+#'
+#' This function is intended to be called at the same stage of simulation and
+#' projection workflows as [compositionBiasCorrection()] so that uncertainty in
+#' abundance estimates is propagated through subsequent analyses.
+#'
+#' @param popInfo numeric, list, or data.frame. Initial population size
+#'   information. Must contain an `N0` column or value. Optional columns
+#'   `N.sd`, `N.lower`, and `N.upper` specify uncertainty in abundance
+#'   estimates.
+#' @param forceDataFrame logical. If `TRUE` and the result is numeric, return a
+#'   data frame with column `N0`. Default `FALSE`.
+#'
+#' @return A modified version of `popInfo` with updated `N0` values. If no
+#'   uncertainty columns are present, the input is returned unchanged.
+#'
+#' @family demography
+#' @examples
+#' addN0Variation(500)
+#'
+#' addN0Variation(data.frame(PopulationName = rep("A", 10),
+#'                           N0 = 500, N.sd = 50))
+#' 
+#' addN0Variation(data.frame(PopulationName = rep("A", 10),
+#'                           N0 = 500,
+#'                           N.lower = 400,
+#'                           N.upper = 600))
+#'
+#' @export
+addN0Variation<- function(popInfo,forceDataFrame=F) {
+  if(inherits(popInfo, "list")){
+    popInfo = as.data.frame(popInfo)
+  }
+  
+  if(inherits(popInfo, "data.frame")){
+    testTable(popInfo, req_col_names = "N0")
+    if(inherits(popInfo$N0, "data.frame")){
+      popInfo <- tidyr::unnest(popInfo, N0)
+    }
+  }
+  
+  if(length(intersect(c("N.sd","N.lower"),names(popInfo)))>0){
+    popInfo$mean = popInfo$N0
+    if(hasName(popInfo,"N.sd")){
+      if(identical(popInfo$N.sd,popInfo$mean^0.5)){
+        popInfo$N0 = rpois(nrow(popInfo),lambda=popInfo$mean)
+      }else{
+        popInfo$N0 = rnorm(nrow(popInfo),mean=popInfo$mean,sd=popInfo$N.sd)
+      }
+    }else{
+      popInfo$N0 <- runif(nrow(popInfo),popInfo$N.lower,popInfo$N.upper)
+    }
+    if(hasName(popInfo,"N.lower")){popInfo$N0=pmax(popInfo$N.lower,popInfo$N0)}
+    if(hasName(popInfo,"N.upper")){popInfo$N0=pmin(popInfo$N.upper,popInfo$N0)}
+    popInfo$N0 <- round(popInfo$N0)
+    popInfo$N0[popInfo$N0<0] <- 0
+    popInfo <- subset(popInfo,select=setdiff(names(popInfo),c("mean","N.sd","N.lower","N.upper")))
+  }
+  
+  if(forceDataFrame & inherits(popInfo, "numeric")){
+    popInfo <- data.frame(N0=popInfo)
+  }
+  return(popInfo)
+}   
+
+  
+
+#Extracts N0 parameters, converts to data frame if needed, and (optionally) adds population names or checks for expected names.
+getN0Pars <- function(N0,popNames = NULL){
+  #N0<- unique(N0);popNames = unique(bayesianResults$parTab$PopulationName)
+  if(setequal(class(N0),"numeric")|setequal(class(N0),"logical")){
+    N0 <- data.frame(N0=N0)
+    if(!is.null(popNames)){
+      if(nrow(N0) == 1){
+        popNamesDf <- data.frame(PopulationName = popNames)
+        N0 <- merge(N0, popNamesDf)
+      } else if(nrow(N0)== length(popNames)){
+        N0$PopulationName = popNames
+      }else{
+        stop("N0 must have length one or the same as the PopulationNames")
+      }
+    }
+  }
+  N0 <- as.data.frame(N0)
+  Nnames <- intersect(c("N0","N.sd","N.lower","N.upper","PopulationName","replicate"),names(N0))
+  if(length(intersect("N0",Nnames))==0){
+    return(data.frame(N0=NA))
+  }
+  Nuse <- subset(N0,select=Nnames)
+  
+  if(!hasName(N0,"N0")){
+    stop("N0 column expected.")
+  }
+
+  if(is.null(popNames)){return(Nuse)}
+  
+  if(hasName(Nuse,"PopulationName")){
+    if(!setequal(Nuse$PopulationName,popNames)){
+      stop("Unexpected population names in N0.")
+    }
+    return(Nuse)
+  }else{
+    if(length(popNames) == 1){
+      Nuse$PopulationName <- popNames 
+      return(Nuse)
+    } else {
+      if(nrow(Nuse)==1){
+        Nuse <- merge(Nuse,data.frame(PopulationName=popNames))
+        return(Nuse)
+      }
+      stop("N0 must contain PopulationName when it has multiple rows.")
+    }
+  }
+  stop("Handle this case")
+}
+
 simSurvivalData <- function(freqStartsByYear, exData, collarNumYears, collarOffTime,
                             collarOnTime, caribouYearStart,topUp = FALSE,forceMonths=FALSE) {
   #Note: If collarOffTime and collarOnTime both equal caribouYearStart simulation will be faster because we can ignore variation in number of collars at the start of each month.
   # topUp=T;caribouYearStart=4
   # for simplicity, ignore variation in survival probability among months
+  #Note that the years in freqStartsByYear should be interpreted as the 12 month period that begins on the caribouYearStart month of the calendar year.
   
   options(dplyr.summarise.inform = FALSE)
   
@@ -209,39 +345,50 @@ simSurvivalData <- function(freqStartsByYear, exData, collarNumYears, collarOffT
   }
   
   survivalSeries <- subset(exData, select = c("survival", "N","Year","PopulationName","Replicate"))
+  
   if(nMonths>1){
-    survivalSeries <- merge(survivalSeries,data.frame(Month=seq(1:nMonths)))
+    names(survivalSeries)[names(survivalSeries)=="Year"]="CaribouYear"
+    allMonths <- expand.grid(Month=seq(1:nMonths),Year=seq(min(survivalSeries$CaribouYear)-1,max(survivalSeries$CaribouYear+1)))
+    allMonths <- getCaribouYear(allMonths, caribouYearStart)
+    survivalSeries <- merge(survivalSeries,allMonths,all.x=T)
   }else{
     survivalSeries$Month=caribouYearStart
+    survivalSeries <- getCaribouYear(survivalSeries,caribouYearStart)
   }
-  survivalSeries$Year[survivalSeries$Month<caribouYearStart]= survivalSeries$Year[survivalSeries$Month<caribouYearStart]+1
-  
-  initYear <- min(survivalSeries$Year)
+
+  initYear <- min(survivalSeries$CaribouYear)
   freqStartsByYear <- subset(freqStartsByYear,
                              (freqStartsByYear$Year >= initYear))
   freqStartsByYear$Month = collarOnTime
+  #This converts from caribou year to calendar year
+  if(collarOnTime<caribouYearStart){freqStartsByYear$Year=freqStartsByYear$Year+1}
+  freqStartsByYear <- getCaribouYear(freqStartsByYear,caribouYearStart)
   
   survivalSeries = merge(survivalSeries,freqStartsByYear,all.x=T)
   survivalSeries$numStarts[is.na(survivalSeries$numStarts)]=0
   
-  startYrs = sort(unique(freqStartsByYear$Year))
+  startYrs = sort(unique(freqStartsByYear$CaribouYear))
+  if(collarOnTime<caribouYearStart){
+    startYrs = c(startYrs,max(startYrs+1))
+  }
   
+  #print(freqStartsByYear)
   firstStep=T
-  
+
   for (sy in startYrs) {
-    #sy = startYrs[2]
+    #sy = startYrs[1]
     y = sy
-    cMonth = caribouYearStart
-    if(nMonths==1){prevMonth=cMonth}else{prevMonth = cMonth-1}
+    addedNumStarts = F
+    if(nMonths==1){cMonth = caribouYearStart; prevMonth = cMonth}else{cMonth = 1; prevMonth = cMonth-1}
     if(prevMonth==0){
       prevMonth=12;prevYear=y-1      
     }else{
       prevYear = y
     }
     for (yId in seq(sy,min(sy+collarNumYears,max(survivalSeries$Year)))){
-      if ((y == sy+collarNumYears)&(cMonth==collarOffTime)){break}
+      if ((y == min(sy+collarNumYears,max(survivalSeries$Year)))&(cMonth==collarOffTime)){break}
       for(mId in 1:nMonths){
-        #print(paste(sy, y,cMonth))
+        #print(paste(sy,y,mId))
         cInfo = subset(survivalSeries,(Month==cMonth)&(Year==y))
         if(nrow(cInfo)==0){break}
         cInfo$startYr = sy
@@ -270,30 +417,37 @@ simSurvivalData <- function(freqStartsByYear, exData, collarNumYears, collarOffT
         
         if ((y == sy+collarNumYears)&(cMonth==collarOffTime)){break}
         
-        if(y==sy){
+        if((nMonths==12)&(collarOnTime<caribouYearStart)){yrMatch = sy+1}else{yrMatch = sy}
+        
+        if(!addedNumStarts&(y==sy)&(sum(cInfo$numStarts)>0)){
           if (topUp) {
-            cInfo$StartTotal=pmax((cInfo$numStarts-cInfo$PrevsAll),cInfo$Prevs)
+            cInfo$StartTotal=pmax((cInfo$numStarts-cInfo$PrevsAll),0)
           } else {
             cInfo$StartTotal=cInfo$Prevs+cInfo$numStarts
           }
+          addedNumStarts=T
+          
+          #print(paste(sy, y,cMonth))
+          #print(cInfo)
         }else{
-          cInfo$StartTotal=cInfo$Prevs
-          #if(sum(cInfo$StartTotal)==0){break}
+          if((y==sy)&!addedNumStarts){
+            cInfo$StartTotal=0
+          }else{
+            cInfo$StartTotal=cInfo$Prevs
+          }
         }
 
         if(any(cInfo$StartTotal[!is.na(cInfo$N)]>cInfo$N[!is.na(cInfo$N)])){
           warning("Target number of collars exceeds population size. Adjusting number of collars for consistency.")
           cInfo$StartTotal[cInfo$StartTotal>cInfo$N] = cInfo$N[cInfo$StartTotal>cInfo$N]
         }
-        
         cInfo$MortalitiesCertain = rbinom(nrow(cInfo),cInfo$StartTotal,prob=(1-cInfo$survival^(1/nMonths)))
-        
         if(!firstStep){
           cAll = rbind(cAll,cInfo)
         }else{
           cAll = cInfo
         }
-        
+
         prevMonth = cMonth;prevYear = y;firstStep=F
         
         if(nMonths==1){
@@ -301,21 +455,19 @@ simSurvivalData <- function(freqStartsByYear, exData, collarNumYears, collarOffT
         }else{
           if(cMonth==12){cMonth=1;y=y+1}else{cMonth=cMonth+1}
         }
-        #print(cInfo)
       }
     }
   }
 
-  
   simSurvs <- cAll %>%
     group_by(PopulationName, Replicate, Year, Month) %>%
     summarise(StartTotal=sum(StartTotal,na.rm=T),MortalitiesCertain=sum(MortalitiesCertain,na.rm=T), survival=mean(survival,na.rm=T))
   simSurvs$Malfunctions = 0
   simSurvs$MortalitiesUncertain = 0
-  
-  #plot(plotSurvivalSeries(subset(simSurvs,Replicate==simSurvObs$Replicate[1])))
+
+  #plot(plotSurvivalSeries(simSurvs))
   if(topUp){
-    if(any(simSurvs$StartTotal>max(freqStartsByYear$numStarts))){stop("Error in simSurvivalData: too many collars")}
+    if(any(simSurvs$StartTotal>max(freqStartsByYear$numStart,na.rm=T))){stop("Error in simSurvivalData: too many collars")}
   }
   if(nrow(simSurvs)==0){
     stop("TO DO: deal with no sampling case")
@@ -325,7 +477,7 @@ simSurvivalData <- function(freqStartsByYear, exData, collarNumYears, collarOffT
   simSurvs$MortalitiesUncertain[simSurvs$StartTotal==0]=NA
   simSurvs$Malfunctions[simSurvs$StartTotal==0]=NA
   
-  return(simSurvs)
+  return(ungroup(simSurvs))
 }
 
 simCalfCowRatios <- function(cowCounts, exData) {
@@ -476,7 +628,7 @@ testPopGrowthTable <- function(df) {
 #' @return throws an error if failed otherwise invisible NULL
 #'
 #' @noRd
-testTable <- function(df, req_col_names, or_col_names = NULL, req_vals = NULL, acc_vals = NULL){
+testTable <- function(df, req_col_names, or_col_names = NULL, req_vals = NULL, acc_vals = NULL, nrows = NULL){
   df_name <- deparse(substitute(df))
   missing_cols <- setdiff(req_col_names, colnames(df))
   if(length(missing_cols) > 0){
@@ -511,6 +663,12 @@ testTable <- function(df, req_col_names, or_col_names = NULL, req_vals = NULL, a
       }
     }, acc_vals, names(acc_vals))
   }
+  
+  if(!is.null(nrows)){
+    if(nrow(df) != nrows){
+      stop(df_name, "must have ", nrows, " rows", call. = FALSE)
+    }
+  }
   return(invisible(NULL))
 }
 
@@ -526,33 +684,165 @@ savePersistentCache <- function(env = cacheEnv){
 }
 
 #add missing and change names to make data from bboutools models useable.
-convertBbouData<-function(dat){
-  if(!hasName(dat,"CaribouYear")){
+convertBbouData<-function(dat,year_start=formals(bboutools::bb_fit_survival)$year_start,StartTotalMissing = NA){
+  inNames <- names(dat)
+  if(!hasName(dat,"Annual")){
     return(dat)
   }
   dat <- as.data.frame(dat)
+  
+  if(is.factor(dat$PopulationName)){pops<-levels(dat$PopulationName)}else{pops<-unique(dat$PopulationName)}
+  
+  dat_add <- NULL
   if(hasName(dat,"StartTotal")){
-    dat_add <- expand.grid(PopulationName=levels(dat$PopulationName),
-                            Annual=setdiff(levels(dat$Annual),unique(as.character(dat$Annual))),
-                            Month=levels(dat$Month),
-                            StartTotal=1)
-    
+    if(is.factor(dat$Month)){months<-levels(dat$Month)}else{
+      if(length(unique(dat$Month))>1){months=seq(1,12)}else{months=unique(dat$Month)}
+    }
+    dat_add <- expand.grid(PopulationName=pops,
+                           Month=months,
+                           Annual=levels(dat$Annual))
   }
   if(hasName(dat,"Cows")){
-    dat_add <- expand.grid(PopulationName=levels(dat$PopulationName),
-                            Annual=setdiff(levels(dat$Annual),unique(as.character(dat$Annual))))
+    dat_add <- expand.grid(PopulationName=pops,
+                            Annual=levels(dat$Annual))
   }
   
-  dat <- merge(dat,dat_add,all.x=T,all.y=T)
-
-  newYr =  as.numeric(as.character(dat$Annual))
-  newYr[(as.numeric(as.character(dat$Month))<formals(bboutools::bb_fit_survival)$year_start)]=
-    newYr[(as.numeric(as.character(dat$Month))<formals(bboutools::bb_fit_survival)$year_start)]+1
-  dat$Year = newYr
+  if(!is.null(dat_add)){
+    dat <- merge(dat,dat_add,all.x=T,all.y=T, sort = FALSE)
+    dat <- select(dat, any_of(inNames), everything())
+  }  
+  if(hasName(dat,"StartTotal")){
+    #combine any duplicates
+    sumVars <- intersect(names(dat),c("StartTotal","Malfunctions","Mortalities","MortalitiesUncertain","MortalitiesCertain"))
+    groupVars <- setdiff(names(dat),sumVars)
+    dat <- dat |> group_by(across(any_of(groupVars))) |> 
+      summarize_at(sumVars,function(x){ifelse(all(is.na(x)), NA, sum(x, na.rm=TRUE))})
+    dat <- as.data.frame(dat)
+    dat$StartTotal[is.na(dat$StartTotal)]=StartTotalMissing 
+    for(sv in sumVars){
+      dat[[sv]] <- as.numeric(dat[[sv]])
+    }
+  }
   
-  dat$CaribouYear <- NULL
+  dat$newYr <-  as.numeric(as.character(dat$Annual))
+  if(hasName(dat,"Month")){
+    survey_mnth <- ifelse(hasName(dat,"Cows"), year_start-1, year_start)
+    dat$monthCheck <- as.numeric(as.character(dat$Month))
+    dat$monthCheck[is.na(dat$monthCheck)]=survey_mnth
+    dat$newYr[dat$monthCheck<year_start]=
+      dat$newYr[dat$monthCheck<year_start]+1
+  }
+  dat$Year = dat$newYr
+  dat$newYr = NULL; dat$monthCheck = NULL
+  
+  if(hasName(dat,"CaribouYear")){
+    dat <- getCaribouYear(dat,year_start)
+  }
+  
   return(dat)
 }
+
+setBbouNAs <- function(dat,year_start=formals(bboutools::bb_fit_survival)$year_start){
   
+  dat <- getCaribouYear(dat,year_start)
+  if(!hasName(dat,"PopulationName")){
+    dat$PopulationName="A"
+  }
+  
+  if(hasName(dat,"StartTotal")){
+    dat$StartTotal <- as.numeric(dat$StartTotal) #all NA columns are logical, and bboutools won't accept logical
+    dat$Year[is.na(dat$StartTotal)] <- dat$CaribouYear[is.na(dat$StartTotal)]
+    naSet<- c('Month','MortalitiesCertain','MortalitiesUncertain')
+    for (n in naSet){
+      if(!hasName(dat,n)){
+        dat[[n]]<-NA
+      }else{
+        dat[[n]][is.na(dat$StartTotal)]<-NA
+      }
+      dat[[n]]<-as.numeric(dat[[n]])
+    }
+    dat<-unique(dat)
+    return(dat)
+  }
+  
+  if(hasName(dat,"Calves")){
+    dat$Calves <- as.numeric(dat$Calves)
+    dat$Year[is.na(dat$Calves)]<-dat$CaribouYear[is.na(dat$Calves)]+1
+    naSet <- c('Month', 'Day', 'Bulls', 'UnknownAdults', 'Yearlings', 'Cows')
+    for (n in naSet){
+      if(!hasName(dat,n)){
+        dat[[n]]<-NA
+      }else{
+        dat[[n]][is.na(dat$Calves)]<-NA
+      }
+      dat[[n]]<-as.numeric(dat[[n]])
+    }
+    # dat<-unique(dat) # this was removing observations on the same day with the 
+    # same numbers. I don't think we want that.
+    
+    return(dat)
+  }
+  
+  stop("Expecting survival or recruitment data in bboutools form")
+  
+}
+
+
+#' Add missing years to bboudata formatted data.
+#' 
+#' Add years with missing values to bboudata formatted survival or recruitment
+#' data. This will cause estimated rates to be returned for those years by 
+#' fitted Bayesian Models. 
+#' 
+#' Note the function also fills any gaps in the existing time-series, even if addYears is not specified.
+#' 
+#' @param dat data.frame. Survival or recruitment data in bboudata format.
+#' @param addYears numeric. Vector of years to add to the data. 
+#' @inheritParams bboutools::bb_fit_recruitment 
+#' 
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
+#' @returns a modified version of `dat` with additional rows for added missing Years.
+#' 
+#' @family demography
+#' 
+#' @export
+addMissingYears<- function(dat, addYears=c(), year_start=formals(bboutools::bb_fit_recruitment)$year_start) {
+  #dat <- surv_data; addYears <- union(distYrs,surv_data$CaribouYear)
+  inNames <- names(dat)
+  dat <- getCaribouYear(dat,year_start)
+  dat$Annual <- factor(dat$CaribouYear,levels=sort(union(dat$CaribouYear,addYears)))
+  dat <- convertBbouData(dat,year_start,StartTotalMissing=NA)
+  rmNames <- setdiff(names(dat),inNames)
+  for(rm in rmNames){
+    dat[[rm]] <- NULL
+  }
+  return(dat)
+}
+
+#' Get caribou year from calendar year and month
+#'
+#' @param x A data frame containing Year and Month columns 
+#' @inheritParams bboutools::bb_fit_recruitment 
+#'
+#' @returns
+#' A data frame with a new column added for CaribouYear
+#' 
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
+#' @family demography
+#' 
+#' @export
+getCaribouYear <- function(x,
+                           year_start = formals(bboutools::bb_fit_recruitment)$year_start){
+  x$CaribouYear <- x$Year
+  # if(length(unique(x$Month))>1){
+     cMonth <- as.numeric(as.character(x$Month))
+     survey_mnth <- ifelse(hasName(x, "Cows"), year_start-1, year_start)
+     cMonth[is.na(cMonth)]= survey_mnth
+     x$CaribouYear[cMonth<year_start] <- x$CaribouYear[cMonth<year_start]-1
+  # }
+  return(x)
+}
 
 

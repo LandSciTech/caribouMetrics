@@ -13,26 +13,29 @@
 #'   [getScenarioDefaults()] for details.
 #' @param trajectories data.frame. Optional example demographic trajectory. 
 #'   If NULL the trajectory will be simulated from the national model.
-#' @param cowCounts data.frame. Optional. Number of cows counted in aerial
-#'   surveys each year. If NULL, and `paramTable` contains `cowMult` the number
+#' @param cowCounts data.frame. Optional. Number of cows (`Cows`) or the number of cows per collared cow 
+#'   (`cowMult`) counted in aerial surveys each caribou year. 
+#'   If NULL, and `paramTable` contains `cowMult` the number
 #'   of cows that survive calving based on the collar data is multiplied by
-#'   `cowMult` to determine the number of cows counted in aerial surveys. If
-#'   `paramTable` does not contain `cowMult` `paramTable$cowCount` is used to
+#'   `cowMult` to determine the number of cows counted in aerial surveys. If neither `cowCounts` nor 
+#'   `paramTable` contains `cowMult` `paramTable$cowCount` is used to
 #'   set the number of cows counted in aerial surveys each year. If a data.frame
-#'   is provided it must have columns "Year"  and "Cows".
+#'   is provided it must have columns "Year"  and "Cows" or "cowMult". Note that the survey will done in the
+#'   recSurveyMonth of the 12 month period that begins on the caribouYearStart month of the calendar year; 
+#'   if recSurveyMonth is < caribouYearStart then the survey for year X is done in calendar year X+1.
 #' @param freqStartsByYear data.frame. Optional. Number of collars deployed in
 #'   each year. If NULL `paramTable$collarCount` is used as the target number of
 #'   collars and each year that collars are deployed they will be topped up to
 #'   this number. If a data.frame is provided it must have 2 columns "Year" and
 #'   "numStarts" or "numTarget" (but not both). "numStarts" is the absolute number of collars deployed
-#'   in that year, and "numTarget" is the target number of collars.
+#'   in that year, and "numTarget" is the target number of collars. Note that the year will be interpreted as the 12 month period that begins on the caribouYearStart month of the calendar year.
 #' @param collarNumYears integer. Number of years until collar falls off
 #' @param collarOffTime integer. Month that collars fall off. A number from 1
 #'   (January) to 12 (December)
 #' @param collarOnTime integer. Month that collars are deployed. A number from 1
 #'   (January) to 12 (December)
 #' @param caribouYearStart integer. The first month of the year for caribou.
-#' @param recSurveyMonth integer. The month of simulated recruitment surveys.
+#' @param recSurveyMonth integer. The month of simulated recruitment surveys. Note the survey is done in the recSurveyMonth of the 12 month period that begins on the caribouYearStart month of the calendar year; if recSurveyMonth is < caribouYearStart then the survey for year X is done in calendar year X+1.
 #' @param recSurveyDay integer. The day for simulated recruitment surveys.
 #' @param distScen data.frame. Disturbance scenario. Must have columns "Year",
 #'   "Anthro", and "Fire_excl_anthro" containing the year, percentage of the
@@ -44,7 +47,9 @@
 #'   results will be saved to csv files in the directory provided
 #' @param surv_data data.frame. Optional existing survival data in bboudata format. Will be combined with simulated data if ... Otherwise ignored.
 #' @param recruit_data data.frame. Optional existing recruitment data in bboudata format. Will be combined with simulated data if ... Otherwise ignored.
-#'
+#' 
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
 #' @return a list with elements:
 #'   * minYr: first year in the simulations,
 #'   * maxYr: last year in the simulations,
@@ -76,7 +81,6 @@ simulateObservations <- function(paramTable, trajectories=NULL,
          collarNumYears = 4, collarOffTime = 3,
          collarOnTime = 4,
          caribouYearStart = 4,
-         topUp = F,
          recSurveyMonth = 3,
          recSurveyDay = 15,
          distScen = NULL,
@@ -86,19 +90,58 @@ simulateObservations <- function(paramTable, trajectories=NULL,
   #paramTable=cs;cowCounts=NULL;freqStartByYear=NULL; collarNumYears = ePars$collarNumYears
   #collarOffTime = ePars$collarOffTime; collarOnTime = ePars$collarOnTime;caribouYearStart=4; writeFileDir=NULL
 
-  if(nrow(paramTable) > 1){
-    stop("paramTable cannot have multiple rows", call. = FALSE)
-  }
+  testTable(
+    paramTable,
+    nrows = 1,
+    req_col_names = c(
+      "startYear",
+      "preYears",
+      "obsYears",
+      "projYears"
+    )
+  )
   
   includeTimes = seq((paramTable$startYear+paramTable$preYears),
-                       (paramTable$startYear+paramTable$preYears+paramTable$obsYears))
+                     (paramTable$startYear+paramTable$preYears+paramTable$obsYears)-1)
   
+  if(!is.null(cowCounts)){
+    testTable(
+      cowCounts,
+      req_col_names = c("Year"),
+      or_col_names = c("Cows","cowMult")
+    )
+  }
+  
+  if(!is.null(freqStartsByYear)){
+    testTable(
+      freqStartsByYear,
+      req_col_names = "Year",
+      or_col_names = c("numStarts", "numTarget")
+    )
+    
+    if(all(c("numStarts", "numTarget") %in% names(freqStartsByYear))){
+      stop(
+        "Specify numStarts or numTarget, but not both.",
+        call. = FALSE
+      )
+    }
+    
+    #fill missing yrs in freqStartsByYear
+    freqStartsByYear <- merge(freqStartsByYear,data.frame(Year = seq(min(freqStartsByYear$Year),max(includeTimes))),all.y=T)
+    freqStartsByYear[is.na(freqStartsByYear)] <- 0
+    
+    #adjust - make year caribou year
+    if (collarOnTime<caribouYearStart){
+      freqStartsByYear$Year = freqStartsByYear$Year - 1 
+    }
+  }
+
   
   if(!is.null(surv_data)){
     if(!hasName(surv_data,"Annual")){
       surv_data <- bboutools::bb_fit_survival(surv_data, allow_missing = TRUE, quiet = TRUE, niters=0, min_random_year=0)$data
     }
-    surv_data <- convertBbouData(surv_data)
+    surv_data <- convertBbouData(surv_data,caribouYearStart)
     surv_data <- subset(surv_data,as.numeric(as.character(Annual))<=max(includeTimes))
     surv_data$Month <- as.numeric(as.character(surv_data$Month))
   }
@@ -106,9 +149,19 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     if(!hasName(recruit_data,"Annual")){
       recruit_data <- bboutools::bb_fit_recruitment(recruit_data, allow_missing = TRUE, quiet = TRUE, niters=0, min_random_year=0)$data
     }
-    recruit_data <- convertBbouData(recruit_data)
+    recruit_data <- convertBbouData(recruit_data,caribouYearStart)
     recruit_data <- subset(recruit_data,as.numeric(as.character(Annual))<=max(includeTimes))
   }
+  
+  if(is.null(distScen)&hasName(recruit_data,"Anthro")){
+    selNames <- intersect(names(recruit_data),
+                          c("PopulationName","Year","CaribouYear","Anthro","Total_dist","Fire_excl_anthro"))
+    distScen <- unique(subset(recruit_data,select=selNames))
+    if(hasName(distScen,"CaribouYear")){
+      distScen$Year = distScen$CaribouYear; distScen$CaribouYear = NULL
+    }
+  }
+
   # Simulate covariate table
   if (is.null(distScen)) {
     covariates <- simCovariates(paramTable$iAnthro, paramTable$iFire, 
@@ -132,12 +185,13 @@ simulateObservations <- function(paramTable, trajectories=NULL,
                                .data$Year >= paramTable$startYear)
   }
   
-  simDisturbance <- round(simDisturbance)
+  simDisturbance[,which(sapply(simDisturbance, is.numeric))] <- round(simDisturbance[,which(sapply(simDisturbance, is.numeric))])
   
   if(is.null(trajectories)){
     # simulate true population trajectory
     if(!hasName(paramTable,"rQuantile")){paramTable$rQuantile=NA}
     if(!hasName(paramTable,"sQuantile")){paramTable$sQuantile=NA}
+   
     suppressMessages(
       trajectories <- simTrajectory(
         numYears = paramTable$preYears + paramTable$obsYears + paramTable$projYears, 
@@ -145,7 +199,8 @@ simulateObservations <- function(paramTable, trajectories=NULL,
         recSlopeMultiplier = paramTable$rSlopeMod,
         sefSlopeMultiplier = paramTable$sSlopeMod, rQuantile = paramTable$rQuantile,
         sQuantile = paramTable$sQuantile,
-        N0 = paramTable$N0, cowMult = ifelse(!hasName(paramTable,"cowMult"), 1, paramTable$cowMult),
+        N0 = getN0Pars(paramTable),
+        cowMult = ifelse(!hasName(paramTable,"cowMult"), 1, paramTable$cowMult),
         qMin = paramTable$qMin, qMax = paramTable$qMax, uMin = paramTable$uMin,
         uMax = paramTable$uMax, zMin = paramTable$zMin, zMax = paramTable$zMax,
         interannualVar=paramTable$interannualVar[[1]]
@@ -171,8 +226,8 @@ simulateObservations <- function(paramTable, trajectories=NULL,
       check <- unique(subset(tt,select=names(distMerge)))
       if(nrow(check)!=nrow(distMerge)){
         if(hasName(trajectories,"Anthro")){
-          simDisturbance <- unique(subset(trajectories,select=c(Anthro,Fire_excl_anthro,Year)))
-          if(max(table(simDisturbance$Year))>1){
+          simDisturbance <- unique(subset(trajectories,select=c(Anthro,Fire_excl_anthro,Year, PopulationName)))
+          if(max(table(simDisturbance$Year, simDisturbance$PopulationName))>1){
             stop("The example trajectories do not include the disturbance scenario specified, and they include more than one disturbance scenario. Either provide a trajectory that does not include multiple disturbance scnenario, or specify a disturbance scenario that is included in the trajectories.")
           }else{
             warning("The example trajectories do not include the disturbance scenario. Ignoring the disturbance scenario.")
@@ -209,11 +264,12 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     iYrs <- c(iYrs,cowCounts$Year)
     if(!is.null(recruit_data)){iYrs <- c(iYrs,as.numeric(as.character(recruit_data$Annual)))}
   }
-  
+
   if(length(iYrs)>0){
     includeYears <- sort(intersect(includeYears,iYrs))
   }
 
+  #Note these are caribou years
   popMetrics = subset(trajectories,is.element(Year,includeYears))
   
   includeYears = unique(popMetrics$Year)
@@ -222,8 +278,9 @@ simulateObservations <- function(paramTable, trajectories=NULL,
   exData <- tidyr::pivot_wider(popMetrics, id_cols = c("Replicate", "Year","Timestep","PopulationName"),
                                names_from = "MetricTypeID",
                                values_from = "Amount")
-  if(class(exData$N)=="list"){stop("Cannot extract example trajectory due to duplication. Check for errors in trajectoriesFromBayesian.")}
+  if(inherits(exData$N, "list")){stop("Cannot extract example trajectory due to duplication. Check for errors in trajectoriesFromBayesian.")}
 
+  #Note these are caribou years, not calendar years
   if(!is.null(recruit_data)){
     recruitYrs <- sort(setdiff(includeYears,subset(recruit_data,!is.na(Calves))$Annual))
   }else{
@@ -233,9 +290,14 @@ simulateObservations <- function(paramTable, trajectories=NULL,
   if(!is.null(cowCounts)){
     recruitYrs <-intersect(recruitYrs,cowCounts$Year)
     cowCounts <- subset(cowCounts,is.element(Year,recruitYrs))
+
+    testTable(
+      cowCounts,
+      req_col_names = c("Year"),
+      or_col_names = c("Cows","cowMult"),
+      req_vals = list(Year = recruitYrs)
+    )
     
-    testTable(cowCounts, c("Year", "Cows"),
-              req_vals = list(Year = recruitYrs))
   } else if(hasName(paramTable, "cowCount")){
     cowCounts <- expand.grid(Year = recruitYrs,
                              Cows = paramTable$cowCount)
@@ -243,18 +305,15 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     stop("One of cowCounts or paramTable$cowMult must be provided",
          call. = FALSE)
   }
-
-                       
+  
+  #Note these are caribou years, not calendar years
   if(!is.null(surv_data)){
+    if(!hasName(surv_data,"MortalitiesCertain")){surv_data$MortalitiesCertain=surv_data$Mortalities}
     survYrs <- sort(setdiff(includeYears,subset(surv_data,!is.na(MortalitiesCertain))$Annual))
   }else{
     survYrs <- includeYears
   }
 
-  inclSurvYrs = survYrs
-  inclSurvYrs[survYrs==max(survYrs)]=survYrs[survYrs==max(survYrs)]-1
-  inclSurvYrs=unique(inclSurvYrs)
-  
   if(!is.null(freqStartsByYear)){
     survYrs <- intersect(survYrs, freqStartsByYear$Year) 
                          
@@ -282,19 +341,34 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     freqStartsByYear$numStarts[!is.element(freqStartsByYear$Year, renewYrs)] <- 0
   }
   
+  cowMult = NULL
+  if(hasName(paramTable,"cowMult") & is.null(cowCountsIn) & !hasName(paramTable, "cowCount")){
+    if(nrow(freqStartsByYear)>0){
+      cowMult = subset(freqStartsByYear,select=intersect(names(freqStartsByYear),c("Year","PopulationName")))
+      cowMult$cowMult = paramTable$cowMult
+    }
+  }else{
+    if(hasName(cowCountsIn,"Cows")&hasName(cowCountsIn,"cowMult")){
+      stop("Specify cowMult or Cows in cowCounts, but not both.")
+    }
+    if(hasName(cowCountsIn,"cowMult")){
+      cowMult = cowCountsIn
+    }
+  }
+  
+  
   if(!is.null(surv_data)&&(length(unique(surv_data$Month))>1)){
     forceMonths = T
   }else{forceMonths=F}
 
   if(nrow(freqStartsByYear)>0){
-
+    
     if (is.null(freqStartsByYearIn)) {
       #freqStartsByYear$numStarts=0
       simSurvObs <- simSurvivalData(freqStartsByYear, exData, collarNumYears, collarOffTime,
                                     collarOnTime, caribouYearStart,topUp = T,forceMonths=forceMonths)
     } else {
       if(hasName(freqStartsByYear,"numTarget")){
-        if(hasName(freqStartsByYear,"numStarts")){stop("In freqStartsByYear, specify numTarget or numStarts, but not both.")}
         names(freqStartsByYear)[names(freqStartsByYear)=="numTarget"] = "numStarts"; topUp = T
       }else{
         topUp = F
@@ -302,15 +376,15 @@ simulateObservations <- function(paramTable, trajectories=NULL,
       simSurvObs <- simSurvivalData(freqStartsByYear, exData, collarNumYears,
                                     collarOffTime, collarOnTime,caribouYearStart,topUp = topUp, forceMonths=forceMonths)
     }
+    
     simSurvObs$survival=NULL
-    simSurvObs$Annual <- simSurvObs$Year
-    simSurvObs$Annual[simSurvObs$Month<caribouYearStart] <- simSurvObs$Annual[simSurvObs$Month<caribouYearStart]-1
-    simSurvObs=subset(simSurvObs,is.element(Annual,survYrs))
+    simSurvObs <- getCaribouYear(simSurvObs,caribouYearStart)
+    simSurvObs=subset(simSurvObs,is.element(CaribouYear,survYrs))
     
     # if cowMult is provided, set cows as a function of number of surviving cows at
     # year start
 
-    if (hasName(paramTable,"cowMult") & all(paramTable[["cowMult"]] != 1) & is.null(cowCountsIn)) {
+    if (!is.null(cowMult)) {
       
       # if multiple months filter to the start of caribou year
       # if only one subtract all the mortalities for the year
@@ -325,15 +399,14 @@ simulateObservations <- function(paramTable, trajectories=NULL,
       }
       survsCalving <- survsCalving %>% 
         mutate(surviving = StartTotal - MortalitiesCertain)
-      if(hasName(survsCalving,"Annual")){
-        survsCalving$Year = survsCalving$Annual
-      }else{
-        survsCalving$Year[survsCalving$Month<caribouYearStart]=survsCalving$Year[survsCalving$Month<caribouYearStart]-1
-      }
+      if(!hasName(survsCalving,"CaribouYear")){survsCalving <- getCaribouYear(survsCalving,caribouYearStart)}
+      survsCalving$Year <- survsCalving$CaribouYear;survsCalving$Month=NULL
       if (nrow(survsCalving) > 0) {
         cowCounts <- subset(survsCalving, select=c("PopulationName","Replicate","Year","StartTotal", "surviving"))
-        cowCounts$Cows <- paramTable$cowMult * cowCounts$surviving
-        cowCounts$surviving <- NULL
+        cowCounts <- merge(cowCounts, cowMult,all.x=T)
+        cowCounts$cowMult[is.na(cowCounts$cowMult)]=0
+        cowCounts$Cows <- cowCounts$cowMult * cowCounts$surviving
+        cowCounts$surviving <- NULL; cowCounts$cowMult = NULL
       } else {
         cowCounts <- unique(subset(trajectories,select=c("PopulationName","Replicate","Year")))
         cowCounts$Cows <- 0
@@ -345,7 +418,14 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     # given observed total animals & proportion calfs/cows from simulation - get
     # calf/cow ratio
     simRecruitObs <- simCalfCowRatios(cowCounts, exData)
-    if(nrow(simRecruitObs)>0){simRecruitObs$Day = recSurveyDay;simRecruitObs$Month = recSurveyMonth}
+    if(nrow(simRecruitObs)>0){
+      simRecruitObs$Day <- recSurveyDay
+      simRecruitObs$Month <- recSurveyMonth
+      if(recSurveyMonth < caribouYearStart){
+        #adjust so year/month combo is assigned to the correct caribou year.
+        simRecruitObs$Year <- simRecruitObs$Year + 1
+      }
+    }
     if (!is.null(writeFilesDir)) {
       write.csv(simRecruitObs,
                 file.path(writeFilesDir, paste0("simRecruitData", paramTable$label, ".csv")),
@@ -354,8 +434,8 @@ simulateObservations <- function(paramTable, trajectories=NULL,
                 file.path(writeFilesDir, paste0("simSurvData", paramTable$label, ".csv")),
                 row.names = FALSE)
     }
-
-    if(!is.null(recruit_data)){
+    
+    if(!is.null(recruit_data)&&(sum(recruit_data$Cows,na.rm=T)>0)){
       if(nrow(simRecruitObs)>0){
         recruit_data <- merge(recruit_data,data.frame(Replicate=unique(simRecruitObs$Replicate)))
         missing = setdiff(names(simRecruitObs),names(recruit_data))
@@ -366,7 +446,7 @@ simulateObservations <- function(paramTable, trajectories=NULL,
         
         if(is.element("Month",missing)){
           if(recSurveyMonth<caribouYearStart){
-            recruit_data$Year = recruit_data$Year+1
+           recruit_data$Year = recruit_data$Year+1
           }
         }
         
@@ -384,17 +464,16 @@ simulateObservations <- function(paramTable, trajectories=NULL,
         if(!hasName(simRecruitObs,"Month")){
           if(recSurveyMonth<caribouYearStart){
             simRecruitObs$Year = simRecruitObs$Year+1
-            simRecruitObs$Month = recSurveyMonth
-            simRecruitObs$Day = recSurveyDay
           }
+          simRecruitObs$Month = recSurveyMonth
+          simRecruitObs$Day = recSurveyDay
         }
       }  
     }
     
-    simSurvObs = subset(simSurvObs,is.element(Annual,inclSurvYrs))
-    simSurvObs$Annual <- NULL
+    simSurvObs$CaribouYear <- NULL
     
-    if(!is.null(surv_data)){
+    if(!is.null(surv_data)&&(sum(!is.na(surv_data$MortalitiesCertain))>0)){
       if(nrow(simSurvObs>0)){
         surv_data <- merge(surv_data,data.frame(Replicate=unique(simSurvObs$Replicate)))
         surv_data$Month=as.numeric(as.character(surv_data$Month))
@@ -430,9 +509,9 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     if(!hasName(simRecruitObs,"Month")){
       if(recSurveyMonth<caribouYearStart){
         simRecruitObs$Year = simRecruitObs$Year+1
-        simRecruitObs$Month = recSurveyMonth
-        simRecruitObs$Day = recSurveyDay
       }
+      simRecruitObs$Month = recSurveyMonth
+      simRecruitObs$Day = recSurveyDay
     }
   }
   if(paramTable$obsYears==0){
@@ -440,8 +519,9 @@ simulateObservations <- function(paramTable, trajectories=NULL,
     simRecruitObs$Calves[!is.na(simRecruitObs$Calves)] = NA
   }
   
-  if(!hasName(simRecruitObs,"UnknownAdults")){simRecruitObs$UnknownAdults <- 0}
-  if(!hasName(simRecruitObs,"Yearlings")){simRecruitObs$Yearlings <- 0}
+  if(nrow(simRecruitObs)==0){addVal <- integer(0)}else{addVal <- 0}
+  if(!hasName(simRecruitObs,"UnknownAdults")){simRecruitObs$UnknownAdults <- addVal}
+  if(!hasName(simRecruitObs,"Yearlings")){simRecruitObs$Yearlings <- addVal}
   
   if(!hasName(simRecruitObs,"CowsBulls")){
     simRecruitObs$CowsBulls <- simRecruitObs$Cows
@@ -449,7 +529,8 @@ simulateObservations <- function(paramTable, trajectories=NULL,
   if(!hasName(simRecruitObs,"Bulls")){
     simRecruitObs$Bulls <- simRecruitObs$CowsBulls-simRecruitObs$Cows
   }
-
+  
+  
   simSurvObs$StartTotal[simSurvObs$StartTotal==0]<-NA
   simSurvObs$MortalitiesCertain[is.na(simSurvObs$StartTotal)]<-NA
   simSurvObs$MortalitiesUncertain[is.na(simSurvObs$StartTotal)]<-NA
@@ -458,7 +539,13 @@ simulateObservations <- function(paramTable, trajectories=NULL,
   simRecruitObs$UnknownAdults[is.na(simRecruitObs$Calves)]<-NA
   simRecruitObs$Yearlings[is.na(simRecruitObs$Calves)]<-NA
 
-  retList = list(minYr=min(includeYears),maxYr = max(simDisturbance$Year),
+  if(nrow(simDisturbance)>0){
+    maxYr <- max(simDisturbance$Year)
+  }else{
+    maxYr <- max(includeTimes)+paramTable$projYears    
+  }
+  
+  retList = list(minYr=min(includeYears),maxYr = maxYr,
                 simSurvObs = simSurvObs, simRecruitObs = simRecruitObs,
                  exData = trajectories, paramTable = paramTable)
   if(nrow(simDisturbance)>0){names(simDisturbance)<-gsub("ID","",names(simDisturbance),fixed=T);retList$simDisturbance=simDisturbance}

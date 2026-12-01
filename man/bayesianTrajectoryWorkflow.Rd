@@ -16,6 +16,7 @@ bayesianTrajectoryWorkflow(
   inputList = list(),
   niters = formals(bboutools::bb_fit_survival)$niters,
   nthin = formals(bboutools::bb_fit_survival)$nthin,
+  quiet = TRUE,
   ...
 )
 }
@@ -27,23 +28,35 @@ bayesianTrajectoryWorkflow(
 \item{disturbance}{either a path to a csv file or a dataframe containing the
 columns "Anthro","Fire_excl_anthro", and "Year".}
 
-\item{priors}{a list of model priors. If disturbance is NA, this should be list(priors_survival=c(...),priors_recruitment=c(...)); see \code{bboutools::bb_priors_survival} and \code{bboutools::bb_priors_recruitment} for details.
-If disturbance is not NA, see \code{\link[=betaNationalPriors]{betaNationalPriors()}} for details.}
+\item{priors}{list. Optional. If disturbance is NULL, this should be
+list(priors_survival=c(...),priors_recruitment=c(...)); see
+\code{\link[bboutools:bb_priors_survival]{bboutools::bb_priors_survival()}} and \code{\link[bboutools:bb_priors_recruitment]{bboutools::bb_priors_recruitment()}} for
+details. If disturbance is not NULL, see \code{\link[=betaNationalPriors]{betaNationalPriors()}} for details.}
 
 \item{startYear, endYear}{year defining the beginning of the observation
 period and the end of the projection period.}
 
-\item{N0}{Number or vector of numbers. Initial population size for one or
-more sample populations. If NA then population growth rate is $\lambda_t=S_t*(1+cR_t)/s$.}
+\item{N0}{number or dataframe. Optional. Initial population size(s). If NA
+(default) then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t)/s}. If a
+data frame N0 column is required, and PopulationName column is required if
+there is more than one row. Additional (optional) variation columns will be
+used by \code{\link[=addN0Variation]{addN0Variation()}}.}
 
-\item{returnSamples}{logical. If F returns only summaries. If T returns example trajectories.}
+\item{returnSamples}{logical. If FALSE returns only summaries. If TRUE returns example trajectories.}
 
 \item{inputList}{an optional list of inputs with names matching the above. If
 an argument is included in this list it will override the named argument.}
 
-\item{niters}{A whole number of the number of iterations per chain after thinning and burn-in.}
+\item{niters}{integer. The number of iterations per chain after thinning and
+burn-in.}
 
 \item{nthin}{integer. The number of the thinning rate.}
+
+\item{quiet}{logical. Whether to suppress jags model fitting console output,
+including progress bar}
+
+\item{...}{Other parameters passed on to \code{\link[bboutools:bb_fit_survival]{bboutools::bb_fit_survival()}} and
+\code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}.}
 }
 \value{
 a list with elements:
@@ -71,6 +84,15 @@ combination of "MetricTypeID", "Replicate", "Year" and "LambdaPercentile"
 \description{
 Bayesian population model for boreal caribou
 }
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
 \examples{
 \donttest{
   # Note these examples take a long time to run!
@@ -97,26 +119,29 @@ Bayesian population model for boreal caribou
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

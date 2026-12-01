@@ -2,7 +2,7 @@
 % Please edit documentation in R/estimateBayesianRates.R
 \name{estimateBayesianRates}
 \alias{estimateBayesianRates}
-\title{Create summary table of demographic rates from survival and recruitment surveys}
+\title{Model demographic rates from survival and recruitment surveys}
 \usage{
 estimateBayesianRates(
   surv_data,
@@ -15,20 +15,28 @@ estimateBayesianRates(
   i18n = NULL,
   niters = formals(bboutools::bb_fit_survival)$niters,
   nthin = formals(bboutools::bb_fit_survival)$nthin,
+  quiet = TRUE,
   ...
 )
 }
 \arguments{
-\item{surv_data}{dataframe. Survival data in bboudata format}
+\item{surv_data}{dataframe. Survival data in bboudata format.}
 
-\item{recruit_data}{dataframe. Recruitment data in bboudata format}
+\item{recruit_data}{dataframe. Recruitment data in bboudata format.}
 
-\item{N0}{dataframe. Optional. Initial population estimates, required columns are PopulationName and N0}
+\item{N0}{number or dataframe. Optional. Initial population size(s). If NA
+(default) then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t)/s}. If a
+data frame N0 column is required, and PopulationName column is required if
+there is more than one row. Additional (optional) variation columns will be
+used by \code{\link[=addN0Variation]{addN0Variation()}}.}
 
-\item{disturbance}{dataframe. Optional. If provided, fit a Beta model that includes disturbance covariates.}
+\item{disturbance}{dataframe. Optional. If provided, fit a Beta model that
+includes disturbance covariates.}
 
-\item{priors}{list. Optional. If disturbance is NA, this should be list(priors_survival=c(...),priors_recruitment=c(...)); see \code{bboutools::bb_priors_survival} and \code{bboutools::bb_priors_recruitment} for details.
-If disturbance is not NA, see \code{betaNationalPriors} for details.}
+\item{priors}{list. Optional. If disturbance is NULL, this should be
+list(priors_survival=c(...),priors_recruitment=c(...)); see
+\code{\link[bboutools:bb_priors_survival]{bboutools::bb_priors_survival()}} and \code{\link[bboutools:bb_priors_recruitment]{bboutools::bb_priors_recruitment()}} for
+details. If disturbance is not NULL, see \code{\link[=betaNationalPriors]{betaNationalPriors()}} for details.}
 
 \item{shiny_progress}{logical. Should shiny progress bar be updated. Only set
 to TRUE if using in an app.}
@@ -36,20 +44,61 @@ to TRUE if using in an app.}
 \item{return_mcmc}{boolean. If TRUE return fitted survival and recruitment
 models. Default FALSE.}
 
-\item{niters}{integer. The number of iterations per chain after thinning and burn-in.}
+\item{i18n}{NULL or function. Only used in shiny app to provide translation
+function for messages.}
+
+\item{niters}{integer. The number of iterations per chain after thinning and
+burn-in.}
 
 \item{nthin}{integer. The number of the thinning rate.}
 
-\item{...}{Other parameters passed on to \code{bboutools::bb_fit_survival} and
-\code{bboutools::bb_fit_recruitment}.}
+\item{quiet}{logical. Whether to suppress jags model fitting console output,
+including progress bar}
+
+\item{...}{Other parameters passed on to \code{\link[bboutools:bb_fit_survival]{bboutools::bb_fit_survival()}} and
+\code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}.}
 }
 \value{
-If \code{return_mcmc} is TRUE then a list with results and fitted models,
-if FALSE just the results summaries are returned.
+If \code{return_mcmc} FALSE a data.frame containing mean survival and recruitment
+estimates, standard deviation, upper and lower credible intervals, and
+interannual variability distribution parameters for each population
+projected by the Bayesian model, as well as a summary of the amount of input
+data.
+
+If \code{return_mcmc} is TRUE then a list with elements:
+\itemize{
+\item parTab: the data.frame returned when \code{return_mcmc} FALSE
+\item parList:  a list of data.frames Rbar, Sbar, Siv and Riv. Sbar and Rbar
+contain yearly expected survival and recruitment estimates, standard
+deviation, and upper and lower credible intervals for each population.
+Estimates will only vary by year if disturbance was provided. Siv and Riv
+contains interannual variability distribution parameters for each population.
+\item surv_fit and recruit_fit: fitted model objects containing samples and
+input data
+}
 }
 \description{
-Create summary table of demographic rates from survival and recruitment surveys
+Fit Bayesian models for survival and recruitment based on boreal caribou
+survey data. If disturbance data is provided a Beta model is fitted with
+disturbance covariates and priors informed by national
+demographic-disturbance relationships. If disturbance data is NULL bboutools
+logistic models are fit with \code{\link[bboutools:bb_fit_survival]{bboutools::bb_fit_survival()}} and
+\code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}. In both cases the fitted the models are
+used to estimate recruitment and survival rates and return summary tables.
 }
+\details{
+See \code{vignette("compare-bayesian-models")} for more details on the differences
+between the two models.
+}
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
 \examples{
 s_data <- rbind(bboudata::bbousurv_a, bboudata::bbousurv_b)
 r_data <- rbind(bboudata::bbourecruit_a, bboudata::bbourecruit_b)
@@ -57,26 +106,29 @@ estimateBayesianRates(s_data, r_data, N0 = 500)
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

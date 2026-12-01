@@ -27,11 +27,11 @@ The `caribouMetrics` R package provides implementations of models of Boreal wood
     
 To facilitate [comparison with Bayesian logistic models implemented in the `bboutools`](https://landscitech.github.io/caribouMetrics/articles/compare-bayesian-models.html) R package [(Dalgarno et al. 2025)]( https://doi.org/10.21105/joss.07997) `caribouMetrics` also allows for the use of those models. To align with `bboutools` note that the [Hughes et al. (2025)](https://doi.org/10.1016/j.ecoinf.2025.103095) model has been extended  as follows: 
 
-* Allow for calculation of population growth rate without initial population size information. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://poissonconsulting.github.io/bboutools/articles/methods.html) for details.
-* Allow analysis of composition survey data in bboutools form that includes Yearlings, Bulls, and UnknownAdults. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://poissonconsulting.github.io/bboutools/articles/methods.html) for details.
+* Allow for calculation of population growth rate without initial population size information. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://LandSciTech.github.io/bboutools/articles/methods.html) for details.
+* Allow analysis of composition survey data in bboutools form that includes Yearlings, Bulls, and UnknownAdults. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://LandSciTech.github.io/bboutools/articles/methods.html) for details.
 * Allow analysis of monthly survival data in bboutools form (e.g. `bboudata::bbousurv_a`).
-* Allow for calculation of population growth rate without initial population size information. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://poissonconsulting.github.io/bboutools/articles/methods.html) for details.
-* Allow for analysis of groups of populations with shared interannual variation. See [Multi-Population Analysis and Other Extensions](https://poissonconsulting.github.io/bboutools/articles/extensions.html) for details.
+* Allow for calculation of population growth rate without initial population size information. See [Analytic Methods for Estimation of Boreal Caribou Survival, Recruitment and Population Growth](https://LandSciTech.github.io/bboutools/articles/methods.html) for details.
+* Allow for analysis of groups of populations with shared interannual variation. See [Multi-Population Analysis and Other Extensions](https://LandSciTech.github.io/bboutools/articles/extensions.html) for details.
 
 Simulated example population trajectories can be created from the national model or fitted Bayesian models, and combined with a simple observation model and the Bayesian population model to explore monitoring scenarios and show how monitoring requirements depend on landscape condition ([Hughes et al. 2025](https://doi.org/10.1016/j.ecoinf.2025.103095)). 
 
@@ -125,7 +125,7 @@ If you have any questions about the `caribouMetrics` package or suggestions for 
 # References
 Dalgarno S, Boulanger J, Pearson A, et al (2025) bbousuite: A set of R packages to facilitate analysis of boreal caribou survival and recruitment data. Journal of Open Source Software 10:7997. <https://doi.org/10.21105/joss.07997>
 
-Dyson, M., Endicott, S., Simpkins, C., Turner, J. W., Avery-Gomm, S., Johnson, C. A., Leblond, M., Neilson, E. W., Rempel, R., Wiebe, P. A., Baltzer, J. L., Stewart, F. E. C., & Hughes, J. (in press). Effective conservation decisions require models designed for purpose: a case study of boreal caribou in Ontario’s Ring of Fire. Ecology and Evolution In press: <https://doi.org/10.1101/2022.06.01.494350>
+Dyson, M., Endicott, S., Simpkins, C., Turner, J. W., Avery-Gomm, S., Johnson, C. A., Leblond, M., Neilson, E. W., Rempel, R., Wiebe, P. A., Baltzer, J. L., Stewart, F. E. C., & Hughes, J. (in press). Effective conservation decisions require models designed for purpose: a case study of boreal caribou in Ontario's Ring of Fire. Ecology and Evolution In press: <https://doi.org/10.1101/2022.06.01.494350>
 
 ECCC. 2011. Scientific assessment to inform the identification of critical
 habitat for woodland caribou (*Rangifer tarandus caribou*), boreal population, in

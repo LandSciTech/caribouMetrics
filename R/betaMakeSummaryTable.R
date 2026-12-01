@@ -1,36 +1,58 @@
-betaMakeSummaryTable <- function(surv_data, recruit_data, disturbance,priors,nc,nt,ni,nb){
+betaMakeSummaryTable <- function(surv_data, recruit_data, disturbance,priors,nc,nt,ni,nb, quiet = TRUE){
   # if(n_distinct(surv_data$PopulationName) > 1){
   #   testTable(disturbance, req_col_names = "PopulationName", 
   #             req_vals = unique(surv_data$PopulationName))
   # }
   #Note: using bboutools to check and structure the data without fitting the models...0
-  library(bboutools)
   
-  surv_data$Month[is.na(surv_data$StartTotal)]<-NA;surv_data<-unique(surv_data)
-  recruit_data$Month[is.na(recruit_data$Cows)]<-NA;recruit_data$Day[is.na(recruit_data$Cows)]<-NA;recruit_data<-unique(recruit_data)
+  surv_data <- setBbouNAs(surv_data)
+  recruit_data <- setBbouNAs(recruit_data)
   
   surv_fit_in <- bboutools::bb_fit_survival(surv_data, allow_missing = TRUE, quiet = TRUE, niters=0,min_random_year=0)
-  surv_fit <- betaSurvival(surv_fit_in,disturbance,priors,nc,nt,ni,nb)
+  recruit_fit_in <- try(bboutools::bb_fit_recruitment(recruit_data, allow_missing = TRUE, quiet = TRUE, niters=0,min_random_year=0),silent=T)
+  #Work around known bboutools error for now. It occurs when there is a single recruitment survey in a calendar year that is also included as a missing caribou year (e.g. survey in Feb 2017, missing caribou year 2017)
+  if(length(intersect(class(recruit_fit_in),c("try-error")))>0){
+    if(grepl("inconsistent dimensionality provided for node 'PopulationName",recruit_fit_in,fixed=T)){
+      warning("working around bboutools error that occurs when there is a single recruitment survey in a calendar year that is also included as a missing caribou year")
+      rd=getCaribouYear(recruit_data)
+      rd$Annual = factor(rd$CaribouYear)
+      rd = subset(rd,!is.na(Cows))
+      rd$CowsBulls[!is.na(rd$Bulls)]<-rd$Cows[!is.na(rd$Bulls)]+rd$Bulls[!is.na(rd$Bulls)]
+      rd$PopulationName <- factor(rd$PopulationName)
+      recruit_fit_in = list(data=rd)
+    }else{
+      stop(recruit_fit_in)
+    }
+  }
   
-  recruit_fit_in <- bboutools::bb_fit_recruitment(recruit_data, allow_missing = TRUE, quiet = TRUE, niters=0,min_random_year=0)
-  recruit_fit <- betaRecruitment(recruit_fit_in,disturbance,priors,nc,nt,ni,nb)
+  surv_fit <- betaSurvival(surv_fit_in,disturbance,priors,nc,nt,ni,nb, quiet = quiet)
+  
+  recruit_fit <- betaRecruitment(recruit_fit_in,disturbance,priors,nc,nt,ni,nb, quiet = quiet)
   
   summaries <- rbind(recruit_fit$summaries,surv_fit$summaries)
+  summaries$Annual <- as.factor(as.numeric(as.character(summaries$Annual))) #ensure factor levels are ordered.
   
   parList <- list()
   parList$Recruitment <- subset(summaries,MetricTypeID=="Recruitment")
   parList$Survival <- subset(summaries,MetricTypeID=="Survival")
   parList$Rbar <- subset(summaries,MetricTypeID=="Rbar")
-  parList$Sbar <- subset(summaries,MetricTypeID=="Sbar")
-  parList$Siv <- priors#subset(summaries,MetricTypeID=="sig.R")
-  parList$Riv <- priors#subset(summaries,MetricTypeID=="sig.R")
+  #remove months
+  Sbar <- subset(summaries,MetricTypeID=="Sbar")
+  Sbar$Year=as.numeric(as.character(Sbar$Annual))
+  Sbar <- unique(Sbar)
+  if(max(table(Sbar$Annual))>length(unique(Sbar$PopulationName))){
+    stop("Not expecting more than one mean survival estimate for each year.")
+  }
+  parList$Sbar <- Sbar
+  parList$Siv <- priors[c("S_cv_min","S_cv_max")]#subset(summaries,MetricTypeID=="sig.R")
+  parList$Riv <- priors[c("R_cv_min","R_cv_max")]#subset(summaries,MetricTypeID=="sig.R")
   parList$type <- "beta"
   
   return(list(parList=parList,surv_fit=surv_fit,recruit_fit=recruit_fit))
 }
 
-betaSurvival <-function(surv_fit,disturbance,priors,nc,nt,ni,nb){
-  data <- convertBbouData(surv_fit$data)
+betaSurvival <-function(surv_fit,disturbance,priors,nc,nt,ni,nb, quiet = quiet){
+  data <- convertBbouData(surv_fit$data,StartTotalMissing =1)
   if(hasName(disturbance,"Annual")){
     disturbance$Year = NULL
   }else{
@@ -39,10 +61,10 @@ betaSurvival <-function(surv_fit,disturbance,priors,nc,nt,ni,nb){
   }
   data <- subset(data,is.element(Annual,disturbance$Annual))
   data$Annual <- as.factor(as.character(data$Annual))
-  disturbance <- merge(disturbance,unique(select(data, any_of(c("Annual", "Year", "PopulationName")))))
+  disturbance <- merge(disturbance,unique(select(data, any_of(c("Annual", "PopulationName")))))
   anthro <- spread(unique(subset(disturbance,select=c(Annual,PopulationName,Anthro))), PopulationName, Anthro)
-  data <- merge(data,disturbance)
   
+  data <- merge(data,disturbance)
   
   if(any(is.na(anthro))){
     filter(anthro, if_any(-Annual, \(x)is.na(x))) %>% 
@@ -151,11 +173,11 @@ model {
   inits3 <- list(b0 = rnorm(datal$nPops, 3, 2),b1 = rnorm(datal$nPops, 0, 2)) 
   inits <- list(inits1,inits2,inits3)
   
-  return(jagsRunAndSummarize(data,datal,params,fname=surv_mod_fl,inits=inits,nc=nc,ni=ni,nb=nb,nt=nt))
+  return(jagsRunAndSummarize(data,datal,params,fname=surv_mod_fl,inits=inits,nc=nc,ni=ni,nb=nb,nt=nt, quiet = quiet))
 
 }
 
-betaRecruitment <- function(rec_fit, disturbance,priors,nc,nt,ni,nb){
+betaRecruitment <- function(rec_fit, disturbance,priors,nc,nt,ni,nb, quiet){
   data <- convertBbouData(rec_fit$data)
   data$CowsBulls[is.na(data$CowsBulls)]=0
   data$UnknownAdults[is.na(data$UnknownAdults)]=0
@@ -315,20 +337,22 @@ model {
   inits3 <- list(b0 = rnorm(datal$nPops,-1, 2)) 
   inits <- list(inits1,inits2,inits3)
   
-  return(jagsRunAndSummarize(data,datal,params,fname=rec_mod_fl,inits=inits,nc=nc,ni=ni,nb=nb,nt=nt))
+  return(jagsRunAndSummarize(data,datal,params,fname=rec_mod_fl,inits=inits,nc=nc,ni=ni,nb=nb,nt=nt, quiet = quiet))
   
 }
 
-jagsRunAndSummarize <- function(data,datal,params,fname,inits,nc,ni,nb,nt){
+jagsRunAndSummarize <- function(data,datal,params,fname,inits,nc,ni,nb,nt, quiet){
   #################################################################################################################
   ### Running JAGS
   # Create a model object - this compiles and initialize the model (if adaptation is required then a prgress bar made of '+' signs will be printed
   if(!file.exists(fname)){stop()}
-  model.fit <- rjags::jags.model(file=fname, data=datal, n.adapt=nb, n.chains = nc,inits = inits)
+  
+  model.fit <- rjags::jags.model(file=fname, data=datal, n.adapt=nb, n.chains = nc,inits = inits, quiet = quiet)
+  proj_bar <- ifelse(quiet, "none", "text")
   
   # To get samples from the posterior distribution of the parameters
-  update(model.fit, n.iter=ni)
-  model.samples <- rjags::coda.samples(model.fit, params, n.iter=ni, thin = nt)
+  update(model.fit, n.iter=ni, progress.bar = proj_bar)
+  model.samples <- rjags::coda.samples(model.fit, params, n.iter=ni, thin = nt, progress.bar = proj_bar)
   
   ### Output data preparation
   # Summary statistics of mcmc
@@ -361,7 +385,11 @@ summarizeMonitoredNode <- function(parameter_stats,node,data){
            "lower"="quantiles.2.5.",
            "upper"="quantiles.97.5.") %>%
     select(c("node","mean","sd","lower","upper"))
-  data$node <- paste0(node,"[",as.integer(data$Annual),",",as.integer(as.factor(data$PopulationName)),"]")
+  if(nrow(data) == 1 & nrow(Rpred) == 1){
+    data$node <- node
+  } else {
+    data$node <- paste0(node,"[",as.integer(data$Annual),",",as.integer(as.factor(data$PopulationName)),"]")
+  }
   Rpred <- merge(Rpred,subset(data,select=intersect(names(data),c("node","Year","PopulationName","Annual","Anthro","Fire_excl_anthro"))))
   Rpred <- Rpred[order(Rpred$Year,Rpred$PopulationName),]
   Rpred$MetricTypeID = node

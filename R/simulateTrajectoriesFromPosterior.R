@@ -1,6 +1,9 @@
 #' Get a set of simulation results from fitted demographic models in raw form
-#'  
-#' Assumes that rec_pred and surv_pred each include the same years and populations.TO DO: check this.
+#'
+#' This function is used inside [`trajectoriesFromBayesian()`] to simulate
+#' trajectories from Bayesian model results.
+#' Assumes that rec_pred and surv_pred each include the same years and
+#' populations.
 #' @param popInfo If NA (default) predictions are made without populations size, density dependence, or demographic stochasticity. See [caribouPopGrowth()] for details.
 #' @param rec_pred results returned by [bb_fit_recruitment()] or [bb_predict_calf_cow_ratio()] functions of bboutools R package, or recruit_fit returned by [estimateBayesianRates()].
 #' @param surv_pred bboufit object return by [bb_fit_survival()] or [bb_predict_survival()] functions of bboutools R package, or surv_fit returned by [estimateBayesianRates()].
@@ -8,7 +11,10 @@
 #' @param correlateRates logical. Set TRUE to force correlation between recruitment and survival. Ignored 
 #' @param returnExpected logical. Default FALSE. Set TRUE to return expected values of R, S, and lambda (without interannual variation). Ignored if rec_pred/surv_pred are [bb_predict_calf_cow_ratio()]/[bb_predict_survival()] results.
 #' @inheritParams caribouPopGrowth
+#' @param ... Other parameters passed to `caribouPopGrowth()`
 #'
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
 #' @return simulateTrajectoriesFromPosterior: a data frame with results from [caribouPopGrowth()] for each set of survival/recruitment predictions.
 #' 
 #' @family demography
@@ -33,11 +39,28 @@
 #' 
 #'
 simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, initYear=NULL,correlateRates=FALSE,returnExpected=FALSE,c=formals(caribouPopGrowth)$c,K=FALSE,...) {
-  #TO DO: checks to ensure assumptions about form of rec_pred and surv_pred are correct
 
+  if(!hasName(surv_pred, "data")){
+    stop("surv_pred must have an element called 'data'")
+  }
+  if(!hasName(rec_pred, "data")){
+    stop("rec_pred must have an element called 'data'")
+  }
+  
+  testTable(surv_pred$data, req_col_names = c("Annual", "PopulationName"))
+  testTable(rec_pred$data, req_col_names = c("Annual", "PopulationName"))
+  
   inyears<-unique(c(levels(rec_pred$data$Annual),levels(surv_pred$data$Annual)))
   if(!is.null(initYear)){
     inyears<-inyears[inyears>=initYear]
+  }
+  
+  if(length(setdiff(levels(rec_pred$data$Annual), levels(surv_pred$data$Annual))) > 0){
+    warning("rec_pred and surv_pred do not contain the same years")
+  }
+  
+  if(length(setdiff(unique(rec_pred$data$PopulationName), unique(surv_pred$data$PopulationName))) > 0){
+    stop("rec_pred and surv_pred must contain the same PopulationNames")
   }
   
   if(returnExpected&&(is.element("bboufit",class(rec_pred))!=is.element("bboufit",class(surv_pred)))){
@@ -81,7 +104,14 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
   S_lookup = unique(subset(data_sur,select=c(Annual,PopulationName)))
   R_lookup =  unique(subset(data_rec,select=c(Annual,PopulationName)))
   
-  if(class(surv_pred$samples)=="mcmc.list"){
+  if(!hasName(surv_pred, "samples")){
+    stop("surv_pred must have an element called 'samples'")
+  }
+  if(!hasName(rec_pred, "samples")){
+    stop("rec_pred must have an element called 'samples'")
+  }
+  
+  if(inherits(surv_pred$samples, "mcmc.list")){
     nns <- colnames(surv_pred$samples[[1]])
     nni <- seq(1,length(nns))
     if(returnExpected){nni <- nni[grepl("bar",nns,fixed=T)]}else{nni <- nni[!grepl("bar",nns,fixed=T)]}
@@ -89,7 +119,7 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
       surv_pred$samples[[i]]<-surv_pred$samples[[i]][,nni]
     }
   }
-  if(class(rec_pred$samples)=="mcmc.list"){
+  if(inherits(rec_pred$samples, "mcmc.list")){
     nns <- colnames(rec_pred$samples[[1]])
     nni <- seq(1,length(nns))
     if(returnExpected){nni <- nni[grepl("bar",nns,fixed=T)]}else{nni <- nni[!grepl("bar",nns,fixed=T)]}
@@ -98,7 +128,7 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
     }
   }
   
-  if(class(surv_pred$samples)=="mcmcarray"){
+  if(inherits(surv_pred$samples, "mcmcarray")){
     sur = mcmcr::collapse_chains(surv_pred$samples)
   }else{
     sur2 <- as.matrix(data.table::rbindlist(lapply(surv_pred$samples, as.data.frame)))
@@ -107,7 +137,7 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
     S_lookup = S_lookup[order(S_lookup$PopulationName,S_lookup$Annual),]
   }
   
-  if(class(rec_pred$samples)=="mcmcarray"){
+  if(inherits(rec_pred$samples, "mcmcarray")){
     rec = mcmcr::collapse_chains(rec_pred$samples)
   }else{
     rec2 <- as.matrix(data.table::rbindlist(lapply(rec_pred$samples, as.data.frame)))
@@ -138,8 +168,8 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
   if(length(popInfo)>1){
     popInfo=merge(popInfo,data.frame(id=1:dim(rec)[2]))
     if(!is.element("PopulationName",names(popInfo))){popInfo$PopulationName="A"}
-    popInfo = popInfo[order(popInfo$id,popInfo$PopulationName),]
-    
+    popInfo <- popInfo[order(popInfo$PopulationName, popInfo$id),]
+    popInfo <- addN0Variation(popInfo)  
     for(nn in setdiff(names(popInfo),c("PopulationName","id"))){
       txt  = paste0(nn," = popInfo[['",nn,"']]")
       eval(parse(text=txt))

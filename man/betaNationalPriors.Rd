@@ -69,8 +69,7 @@ composition survey.}
 \item{zMax}{number in 0, 1. Maximum probability of missing calves in
 composition survey.}
 
-\item{cowMult}{number. The apparent number of adult females per collared
-animal in composition survey.}
+\item{cowMult}{number >= 1. The apparent number of adult females per collared animal in composition survey. Set to NA to use \code{cowCount}.}
 
 \item{populationGrowthTable}{data.frame.\link{popGrowthTableJohnsonECCC} is
 included in the package and should be used in most cases. A custom table of
@@ -82,6 +81,8 @@ confidence interval.}
 \item{modelVersion}{character. Which model version to use. Currently the only
 option is "Johnson" for the model used in Johnson et. al. (2020), but
 additional options may be added in the future.}
+
+\item{r.inv.link}{string. Recruitment model inverse link function.}
 
 \item{returnValues}{logical. Default is TRUE. If FALSE returns strings for
 some values showing the initial values and the modifier ie "0.9 * 1.05"}
@@ -107,6 +108,7 @@ on recruitment,
 on adult female survival,
 \item S_cv_max: Max of the prior distribution of the random
 effect of year on adult female survival,
+\item R_inv_link: Recruitment model inverse link function,
 \item qMin,qMax,uMin,uMax,zMin,zMax,cowMult: Composition bias parameters.
 }
 }
@@ -145,26 +147,29 @@ monitoring decisions. Ecological Informatics, 87, p.103095.
 models from national demographic-disturbance relationships.
 
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

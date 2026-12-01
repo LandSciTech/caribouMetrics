@@ -19,9 +19,18 @@ if(file.exists("results/simsInitial.rds")){
 
 #' Get a set of simulation results from the national demographic model
 #' 
-#' Simulate demograhic rates based on the National demographic - disturbance model
+#' Simulate demographic rates based on the National demographic - disturbance model
 #' If a disturbance scenario containing Years is supplied trajectories will show
-#' growth of a population over time based on the National demographic - disturbance model
+#' growth of a population over time based on the National demographic - disturbance model.
+#' 
+#' This is a wrapper function that samples the coefficients from the National model,
+#' calculates demographic rates given those coefficients and the level of
+#' disturbance, projects population growth using [`caribouPopGrowth()`], and returns
+#' summaries of the demographic rates. If the disturbance
+#' scenario includes a Year column `trajectoriesFromNational` projects
+#' population growth over time, and also returns sample demographic
+#' trajectories. If year is not provided, population growth is projected for one
+#' year, and sample trajectories are not returned.
 #'
 #' @param disturbance data frame with Anthro, Fire_excl_anthro and Year numeric
 #'   columns. Anthro and Fire_excl_anthro are vectors of numbers between 0 and 100
@@ -30,17 +39,35 @@ if(file.exists("results/simsInitial.rds")){
 #'   not overlap anthropogenic disturbance.
 #' @inheritParams getNationalCoefficients
 #' @inheritParams caribouPopGrowth
-#' @param N0 initial population size
-#' @param cPars optional. Parameters for calculating composition survey bias term.
-#' @param doSummary logical. Default TRUE. If FALSE returns unprocessed outcomes from caribouPopGrowth. 
-#'  If TRUE returns summaries and (if returnSamples = T) sample trajectories from prepareTrajectories.
+#' @inheritParams estimateBayesianRates
+#' @inheritParams trajectoriesFromSummary
 #' @param returnSamples logical. If FALSE returns only summaries. If TRUE
 #'   returns example trajectories as well. By default summaries are not returned
 #'   unless the disturbance data provided contains a column named "Year".
-#' @param numSteps numeric. Number of steps to run `caribouPopGrowth()` at each 
-#'   disturbance level. 
+#' @param numSteps numeric. Number of steps to run [`caribouPopGrowth()`] at each 
+#'   disturbance level.
+#' @param skipSave Do not cache a version of `trajectoriesFromNational`. Note
+#'   caching is not done if any of the arguments are different from the defaults.
+#' @param forceUpdate logical. If TRUE update the cache.
 #'
-#' @return Output from caribouPopGrowth function.
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
+#' @return 
+#' If doSummary is TRUE and disturbance contains Year a list with elements:
+#'    * summary: a data.frame
+#'    * samples: a data.frame providing the full range of trajectories from the model. 
+#'       It is in a long format where "Amount" gives the value for 
+#'       each metric in Anthro, Fire_excl_anthro, c, survival, recruitment, X, N, 
+#'       lambda, Sbar, Rbar, and lambda_bar, with a row for each 
+#'       combination of "MetricTypeID", "Replicate", "Year" and "LambdaPercentile" 
+#'     
+#' If doSummary is FALSE and disturbance contains Year a data.frame with the
+#'  output from [`caribouPopGrowth()`]    
+#'     
+#' If disturbance does not contain Year or is NULL a list with elements:
+#'    * summary: a data.frame similar to the samples described above but with metrics 
+#'      c, survival, recruitment, X, lambda, Sbar, Rbar, and lambda_bar 
+#'      for scenarios with Anthro from 1-100
 #' 
 #' @family demography
 #' @export
@@ -50,7 +77,7 @@ if(file.exists("results/simsInitial.rds")){
 trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
                             useQuantiles  = NULL,
                             populationGrowthTable  = NULL,
-                            cPars = subset(getScenarioDefaults(),select=-iAnthro),
+                            cPars = nationalTrajectoryDefaults(),
                             interannualVar = eval(formals(caribouPopGrowth)$interannualVar),
                             disturbance = NULL,
                             skipSave = FALSE,
@@ -65,7 +92,11 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
   doSave <- FALSE
 
   hasAnthro <- is.element("iAnthro",names(cPars))
-  cPars <- getScenarioDefaults(cPars)
+  if(!is.null(disturbance)){
+    cPars <- nationalTrajectoryDefaults(cPars)
+  }else{
+    cPars <- getScenarioDefaults(cPars,includeMonitoring=F)
+  }
 
   if(!skipSave){
     check <- as.list(match.call())
@@ -133,10 +164,11 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
   if(nrow(ccPars)>1){
     stop("Do not include more than one composition bias scenario in cPars")
   }
-  if(length(N0)>1){
-    stop("Specify a single initial population size for trajectories from national model.")
+  
+  N0 <- unique(getN0Pars(N0))
+  if(nrow(N0)>1){
+    stop("Specify a single initial population size or distribution of sizes for trajectories from national model.")
   }
-
   # original trajectoriesFromNational #============================================
 
   covTableObs$Total_dist <- covTableObs$Anthro + covTableObs$Fire_excl_anthro
@@ -165,11 +197,14 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
   bc = unique(subset(rateSamplesAll,select=replicate));nr=nrow(bc)
   bc$c = compositionBiasCorrection(q=runif(nr,cPars$qMin,cPars$qMax),w=cPars$cowMult,u=runif(nr,cPars$uMin,cPars$uMax),
                                    z=runif(nr,cPars$zMin,cPars$zMax))
-  rateSamplesAll$c = NULL; rateSamplesAll= merge(rateSamplesAll, bc)
-
-  #print(paste("trajectoriesFromNational",mean(bc$c)))
-  pars <- merge(data.frame(N0 = N0, PopulationName = "National"), rateSamplesAll)# %>% 
-    # mutate(PopulationName = paste0(PopulationName, distID))
+  
+  bc <- merge(N0, bc)
+  bc <- addN0Variation(bc)
+  bc$PopulationName <- "National"
+  
+  rateSamplesAll$c = NULL; rateSamplesAll$N0 = NULL
+  
+  pars <- merge(rateSamplesAll, bc)
 
   if(hasYear){
     R_dat <- pars %>% select(Year, replicate, distID, R_bar) %>% 
@@ -182,11 +217,12 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
       pivot_wider(names_from = Year, values_from = S_bar) %>% 
       tidyr::unite("replicate", replicate, distID) %>% 
       tibble::column_to_rownames("replicate")
-    
+
+    #TO DO: handle case where c or N0 varies among replicates
     out <- simPopsOverTime(
-      N0, numSteps = n_distinct(pars$Year), R_samp = R_dat,
+      bc$N0, numSteps = n_distinct(pars$Year), R_samp = R_dat,
       S_samp = S_dat, dynamicRates = TRUE, stepLength = numSteps,
-      c = unique(pars$c), interannualVar = interannualVar, 
+      c = bc$c, interannualVar = interannualVar, 
       progress = FALSE, K = FALSE
     ) %>%  
       separate_wider_delim(id, delim = "_", names = c("replicate", "distID")) %>% 

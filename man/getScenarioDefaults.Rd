@@ -2,23 +2,44 @@
 % Please edit documentation in R/getScenarioDefaults.R
 \name{getScenarioDefaults}
 \alias{getScenarioDefaults}
-\title{Default parameters for simulation of example demographic trajectories.}
+\alias{timeDefaults}
+\alias{disturbanceDefaults}
+\alias{demographyDefaults}
+\alias{nationalTrajectoryDefaults}
+\alias{monitoringDefaults}
+\title{Default scenario parameters.}
 \usage{
 getScenarioDefaults(
+  paramTable = NULL,
+  includeDist = T,
+  includeTime = T,
+  includeDemography = T,
+  includeNational = T,
+  includeMonitoring = T,
+  ...
+)
+
+timeDefaults(
+  paramTable = NULL,
+  projYears = 35,
+  obsYears = 15,
+  preYears = 0,
+  curYear = 2023,
+  startYear = NA,
+  ...
+)
+
+disturbanceDefaults(
   paramTable = NULL,
   iFire = 0,
   iAnthro = 0,
   obsAnthroSlope = 2,
   projAnthroSlope = 2,
-  rSlopeMod = 1,
-  sSlopeMod = 1,
-  lQuantile = NA,
-  sQuantile = NA,
-  rQuantile = NA,
-  correlateRates = F,
-  projYears = 35,
-  obsYears = 15,
-  preYears = 0,
+  ...
+)
+
+demographyDefaults(
+  paramTable = NULL,
   N0 = 1000,
   qMin = 0,
   qMax = 0,
@@ -27,17 +48,57 @@ getScenarioDefaults(
   zMin = 0,
   zMax = 0,
   cowMult = 6,
+  lQuantile = NA,
+  correlateRates = F,
+  ...
+)
+
+nationalTrajectoryDefaults(
+  paramTable = NULL,
+  sQuantile = NA,
+  rQuantile = NA,
+  rSlopeMod = 1,
+  sSlopeMod = 1,
+  interannualVar = list(eval(formals(caribouPopGrowth)$interannualVar)),
+  ...
+)
+
+monitoringDefaults(
+  paramTable = NULL,
   collarInterval = NA,
   cowCount = NA,
   collarCount = NA,
-  startYear = NA,
-  interannualVar = list(eval(formals(caribouPopGrowth)$interannualVar)),
-  curYear = 2023
+  ...
 )
 }
 \arguments{
 \item{paramTable}{a data.frame with column names matching the arguments below. Any
 columns that are missing will be filled with the default values.}
+
+\item{includeDist}{logical. Include \code{\link[=disturbanceDefaults]{disturbanceDefaults()}}?}
+
+\item{includeTime}{logical. Include \code{\link[=timeDefaults]{timeDefaults()}}?}
+
+\item{includeDemography}{logical. Include \code{\link[=demographyDefaults]{demographyDefaults()}}?}
+
+\item{includeNational}{logical. Include \code{\link[=nationalTrajectoryDefaults]{nationalTrajectoryDefaults()}}?}
+
+\item{includeMonitoring}{logical. Include \code{\link[=monitoringDefaults]{monitoringDefaults()}}?}
+
+\item{...}{Other parameters passed on to \code{\link[bboutools:bb_fit_survival]{bboutools::bb_fit_survival()}} and
+\code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}.}
+
+\item{projYears}{Number of years of projections}
+
+\item{obsYears}{Number of years of observations}
+
+\item{preYears}{Number of years before monitoring begins}
+
+\item{curYear}{year. The current year. All years before are part of the
+observation period and years after are part of the projection period.}
+
+\item{startYear}{year. First year in observation period. Optional, if not provided
+it will be calculated from \code{curYear} and \code{obsYears}}
 
 \item{iFire}{number. Initial fire disturbance percentage.}
 
@@ -49,40 +110,46 @@ observation period}
 \item{projAnthroSlope}{number. Percent change in anthropogenic disturbance per year in
 the projection period}
 
-\item{rSlopeMod}{number. Disturbance-recruitment slope multiplier}
+\item{N0}{Number or vector of numbers. Initial population size for one or
+more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}.}
 
-\item{sSlopeMod}{number. Disturbance-survival slope multiplier}
+\item{qMin}{number in 0, 1. Minimum ratio of bulls to cows in composition
+survey groups.}
+
+\item{qMax}{number in 0, 1. Maximum ratio of bulls to cows in composition
+survey groups.}
+
+\item{uMin}{number in 0, 1. Minimum probability of misidentifying young bulls
+as adult females and vice versa in composition survey.}
+
+\item{uMax}{number in 0, 1. Maximum probability of misidentifying young bulls
+as adult females and vice versa in composition survey.}
+
+\item{zMin}{number in 0, 1. Minimum probability of missing calves in
+composition survey.}
+
+\item{zMax}{number in 0, 1. Maximum probability of missing calves in
+composition survey.}
+
+\item{cowMult}{number >= 1. The apparent number of adult females per collared animal in composition survey. Set to NA to use \code{cowCount}.}
 
 \item{lQuantile}{number in 0, 1. Lambda quantile}
+
+\item{correlateRates}{logical. Set TRUE to force correlation between recruitment and survival.}
 
 \item{sQuantile}{number in 0,1. Survival quantile.}
 
 \item{rQuantile}{number in 0,1. Recruitment quantile.}
 
-\item{correlateRates}{logical. Set TRUE to force correlation between recruitment and survival.}
+\item{rSlopeMod}{number. Disturbance-recruitment slope multiplier}
 
-\item{projYears}{Number of years of projections}
+\item{sSlopeMod}{number. Disturbance-survival slope multiplier}
 
-\item{obsYears}{Number of years of observations}
-
-\item{preYears}{Number of years before monitoring begins}
-
-\item{N0}{Number or vector of numbers. Initial population size for one or
-more sample populations. If NA then population growth rate is $\lambda_t=S_t*(1+cR_t)/s$.}
-
-\item{qMin}{number in 0, 1. Minimum ratio of bulls to cows in composition survey groups.}
-
-\item{qMax}{number in 0, 1. Maximum ratio of bulls to cows in composition survey groups.}
-
-\item{uMin}{number in 0, 1. Minimum probability of misidentifying young bulls as adult females and vice versa in composition survey.}
-
-\item{uMax}{number in 0, 1. Maximum probability of misidentifying young bulls as adult females and vice versa in composition survey.}
-
-\item{zMin}{number in 0, 1. Minimum probability of missing calves in composition survey.}
-
-\item{zMax}{number in 0, <1. Maximum probability of missing calves in composition survey.}
-
-\item{cowMult}{number >= 1. The apparent number of adult females per collared animal in composition survey. Set to NA to use \code{cowCount}.}
+\item{interannualVar}{list or logical. List containing interannual
+variability parameters. These can be either coefficients of variation
+(R_CV, S_CV), beta precision parameters (R_phi, S_phi),
+or random effects parameters from a logistic glmm (R_annual, S_annual).
+Set to \code{FALSE} to ignore interannual variability.}
 
 \item{collarInterval}{number. Optional. Number of years between collar deployments. If
 missing assumed to be every year}
@@ -91,56 +158,84 @@ missing assumed to be every year}
 year in recruitment survey}
 
 \item{collarCount}{number >= 1. The target number of collars active each year. Set to NA to use \code{freqStartsPerYear} in \code{simulateObservations()}}
-
-\item{startYear}{year. First year in observation period. Optional, if not provided
-it will be calculated from \code{curYear} and \code{obsYears}}
-
-\item{interannualVar}{list or logical. List containing interannual
-variability parameters. These can be either coefficients of variation
-(R_CV, S_CV), beta precision parameters (R_phi, S_phi),
-or random effects parameters from a logistic glmm (R_annual, S_annual).
-Set to \code{FALSE} to ignore interannual variability.}
-
-\item{curYear}{year. The current year. All years before are part of the
-observation period and years after are part of the projection period.}
 }
 \value{
-a data.frame of parameter values including a label that combines all
+a data.frame of parameter values and for \code{\link[=getScenarioDefaults]{getScenarioDefaults()}}, a label column that combines all
 the parameter names and values into a string
 }
 \description{
-Returns default parameter values for simulations of example
-demographic trajectories. See \code{\link[=simulateObservations]{simulateObservations()}} for additional details.
+\code{getScenarioDefaults()}: Returns default parameters for scenarios. Use this function to get a
+combination of \code{\link[=disturbanceDefaults]{disturbanceDefaults()}}, \code{\link[=timeDefaults]{timeDefaults()}},
+\code{\link[=demographyDefaults]{demographyDefaults()}}, \code{\link[=nationalTrajectoryDefaults]{nationalTrajectoryDefaults()}}, and
+\code{\link[=monitoringDefaults]{monitoringDefaults()}}. If only one of these sets of parameters is needed
+consider using the relevant component function instead.
+
+\verb{timeDefaults():} Returns default parameter values for scenario durations.
+See \code{\link[=simulateObservations]{simulateObservations()}} for additional details.
+
+\code{disturbanceDefaults()}: Returns default parameter values for disturbance scenarios.
+See \code{\link[=simulateObservations]{simulateObservations()}} for additional details.
+
+\code{demographyDefaults()}: Returns default parameter values for simulating any type of demographic trajectories.
+See \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}}, \code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}}, \code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}} or \code{\link[=simulateObservations]{simulateObservations()}} for additional details.
+
+\code{nationalTrajectoryDefaults()}: Returns default parameter values for national demographic trajectories.
+See \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}} and \code{\link[=simulateObservations]{simulateObservations()}} for additional details.
+
+\code{monitoringDefaults}: Returns default parameter values for monitoring.
+See \code{\link[=simulateObservations]{simulateObservations()}} and \code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}} for additional details.
 }
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
 \examples{
 getScenarioDefaults()
 
 # paramTable list takes precedence over argument values
 getScenarioDefaults(paramTable = data.frame(iFire = 10, iAnthro = 20, obsYears = 1), obsYears = 5)
 
+timeDefaults()
+
+disturbanceDefaults()
+
+demographyDefaults()
+
+nationalTrajectoryDefaults()
+
+monitoringDefaults()
+
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{simulateObservations}()},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=simulateObservations]{simulateObservations()}},
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

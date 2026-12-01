@@ -16,7 +16,7 @@
 #' If R_annual and S_annual are provided, interannual variation in survival and
 #' recruitment is modelled as in a logistic glmm with random effect of year.
 #' 
-#' If initial populations size N0 is NA then population growth rate is $\lambda_t=S_t*(1+cR_t/s)$. 
+#' If initial populations size N0 is NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}. 
 #' In this case density dependence (P_0,P_K,a,b,K,r_max) and demographic stochasticity (probOption) are ignored.
 #' 
 #' See `vignette("caribouDemography")` 
@@ -24,7 +24,7 @@
 #' additional details and examples.
 #' 
 #' @param N0 Number or vector of numbers. Initial population size for one or
-#'   more sample populations. If NA then population growth rate is $\lambda_t=S_t*(1+cR_t)/s$.
+#'   more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t*(1+cR_t/s)}. 
 #' @param numSteps Number. Number of years to project.
 #' @param R_bar Number or vector of numbers. Expected recruitment rate (calf:cow
 #'   ratio) for one or more sample populations.
@@ -50,6 +50,8 @@
 #' @param probOption Character. Choices are "binomial","continuous" or
 #'   "matchJohnson2020". See description for details.
 #' @param progress Logical. Should progress updates be shown?
+#' @param warn Logical. Should warnings be shown when values are forced to be 
+#'   within required boundaries?
 #'
 #' @return A data.frame of population size (`N`), expected growth rate
 #'   (`lambdaE`), true growth rate (`lambda`), apparent annual reproduction rate (`R_t`), adjusted reproduction (`X_t`),
@@ -61,7 +63,7 @@
 #'   Johnson, C. A., Leblond, M., Neilson, E. W., Rempel, R., Wiebe, P. A.,
 #'   Baltzer, J. L., Stewart, F. E. C., & Hughes, J. (in press). 
 #'   Effective conservation decisions require models designed for purpose: 
-#'   a case study of boreal caribou in Ontario’s Ring of Fire. 
+#'   a case study of boreal caribou in Ontario's Ring of Fire. 
 #'   Ecology and Evolution In press: <https://doi.org/10.1101/2022.06.01.494350>
 #'   
 #'   Hughes, J., Endicott, S., Calvert, A.M. and Johnson, C.A., 2025.
@@ -105,10 +107,14 @@ caribouPopGrowth <- function(N0,
                              interannualVar = list(R_CV=0.46,S_CV=0.08696),
                              probOption="binomial",
                              progress = interactive(),
-                             warn=T){
+                             warn=TRUE){
   if(is.character(interannualVar)|is.factor(interannualVar)){
     interannualVar = eval(parse(text=as.character(interannualVar)))
   }
+  stopifnot(is.numeric(N0)|is.na(N0))
+  stopifnot(is.numeric(R_bar))
+  stopifnot(is.numeric(S_bar))
+  
   rr=data.frame(N0=N0)
   
   N <- N0
@@ -125,8 +131,8 @@ caribouPopGrowth <- function(N0,
   }
 
   if(any(R_bar < l_R) || any(R_bar > h_R)){
-    warning("Setting expected recruitment R_bar to be between l_R and h_R.",
-            call. = FALSE)
+    if(warn){warning("Setting expected recruitment R_bar to be between l_R and h_R.",
+            call. = FALSE)}
     R_bar = pmax(R_bar,l_R);R_bar=pmin(R_bar,h_R)
   }
 
@@ -231,7 +237,7 @@ caribouPopGrowth <- function(N0,
       
       if(doBinomial){
         if(max(R_tadj*adjDDRtProportion) > 1){
-          warning("Adjusted recruitment greater than 1.")
+          if(warn){warning("Adjusted recruitment greater than 1.")}
           R_tadj[R_tadj>1]=1
         }
         n_recruits <- rbinom(length(N),surviving_adFemales,R_tadj*adjDDRtProportion)

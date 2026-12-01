@@ -13,7 +13,6 @@ simulateObservations(
   collarOffTime = 3,
   collarOnTime = 4,
   caribouYearStart = 4,
-  topUp = F,
   recSurveyMonth = 3,
   recSurveyDay = 15,
   distScen = NULL,
@@ -29,20 +28,23 @@ simulateObservations(
 \item{trajectories}{data.frame. Optional example demographic trajectory.
 If NULL the trajectory will be simulated from the national model.}
 
-\item{cowCounts}{data.frame. Optional. Number of cows counted in aerial
-surveys each year. If NULL, and \code{paramTable} contains \code{cowMult} the number
+\item{cowCounts}{data.frame. Optional. Number of cows (\code{Cows}) or the number of cows per collared cow
+(\code{cowMult}) counted in aerial surveys each caribou year.
+If NULL, and \code{paramTable} contains \code{cowMult} the number
 of cows that survive calving based on the collar data is multiplied by
-\code{cowMult} to determine the number of cows counted in aerial surveys. If
-\code{paramTable} does not contain \code{cowMult} \code{paramTable$cowCount} is used to
+\code{cowMult} to determine the number of cows counted in aerial surveys. If neither \code{cowCounts} nor
+\code{paramTable} contains \code{cowMult} \code{paramTable$cowCount} is used to
 set the number of cows counted in aerial surveys each year. If a data.frame
-is provided it must have columns "Year"  and "Cows".}
+is provided it must have columns "Year"  and "Cows" or "cowMult". Note that the survey will done in the
+recSurveyMonth of the 12 month period that begins on the caribouYearStart month of the calendar year;
+if recSurveyMonth is < caribouYearStart then the survey for year X is done in calendar year X+1.}
 
 \item{freqStartsByYear}{data.frame. Optional. Number of collars deployed in
 each year. If NULL \code{paramTable$collarCount} is used as the target number of
 collars and each year that collars are deployed they will be topped up to
 this number. If a data.frame is provided it must have 2 columns "Year" and
 "numStarts" or "numTarget" (but not both). "numStarts" is the absolute number of collars deployed
-in that year, and "numTarget" is the target number of collars.}
+in that year, and "numTarget" is the target number of collars. Note that the year will be interpreted as the 12 month period that begins on the caribouYearStart month of the calendar year.}
 
 \item{collarNumYears}{integer. Number of years until collar falls off}
 
@@ -54,7 +56,7 @@ in that year, and "numTarget" is the target number of collars.}
 
 \item{caribouYearStart}{integer. The first month of the year for caribou.}
 
-\item{recSurveyMonth}{integer. The month of simulated recruitment surveys.}
+\item{recSurveyMonth}{integer. The month of simulated recruitment surveys. Note the survey is done in the recSurveyMonth of the 12 month period that begins on the caribouYearStart month of the calendar year; if recSurveyMonth is < caribouYearStart then the survey for year X is done in calendar year X+1.}
 
 \item{recSurveyDay}{integer. The day for simulated recruitment surveys.}
 
@@ -95,6 +97,15 @@ For a detailed description of the process for simulating data see the
 (\code{vignette("bayesian-model-outputs", package = "caribouMetrics")}) and
 \href{https://doi.org/10.1016/j.ecoinf.2025.103095}{Hughes et al. 2025}.
 }
+\section{Interpretation of Years}{
+
+Throughout the package a year is treated as the calendar year only if it is
+in a table that also contains a month column. In all other contexts year is
+treated as the caribou year which is the annual demographic cycle of caribou,
+measured from one calving season to the next. By default, April is set as the
+start of the caribou year.
+}
+
 \examples{
 scns <- getScenarioDefaults(projYears = 10, obsYears = 10,
                             collarCount = 20, cowMult = 5)
@@ -111,26 +122,29 @@ monitoring decisions. Ecological Informatics, 87, p.103095.
 }
 \seealso{
 Caribou demography functions:
-\code{\link{bayesianScenariosWorkflow}()},
-\code{\link{bayesianTrajectoryWorkflow}()},
-\code{\link{betaNationalPriors}()},
-\code{\link{caribouPopGrowth}()},
-\code{\link{compareTrajectories}()},
-\code{\link{compositionBiasCorrection}()},
-\code{\link{convertTrajectories}()},
-\code{\link{dataFromSheets}()},
-\code{\link{demographicProjectionApp}()},
-\code{\link{estimateBayesianRates}()},
-\code{\link{estimateNationalRate}()},
-\code{\link{getNationalCoefficients}()},
-\code{\link{getScenarioDefaults}()},
-\code{\link{plotCompareTrajectories}()},
-\code{\link{plotSurvivalSeries}()},
-\code{\link{plotTrajectories}()},
+\code{\link[=addMissingYears]{addMissingYears()}},
+\code{\link[=addN0Variation]{addN0Variation()}},
+\code{\link[=bayesianScenariosWorkflow]{bayesianScenariosWorkflow()}},
+\code{\link[=bayesianTrajectoryWorkflow]{bayesianTrajectoryWorkflow()}},
+\code{\link[=betaNationalPriors]{betaNationalPriors()}},
+\code{\link[=caribouPopGrowth]{caribouPopGrowth()}},
+\code{\link[=compareTrajectories]{compareTrajectories()}},
+\code{\link[=compositionBiasCorrection]{compositionBiasCorrection()}},
+\code{\link[=convertTrajectories]{convertTrajectories()}},
+\code{\link[=dataFromSheets]{dataFromSheets()}},
+\code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
+\code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
+\code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=getCaribouYear]{getCaribouYear()}},
+\code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
+\code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
+\code{\link[=plotCompareTrajectories]{plotCompareTrajectories()}},
+\code{\link[=plotSurvivalSeries]{plotSurvivalSeries()}},
+\code{\link[=plotTrajectories]{plotTrajectories()}},
 \code{\link{popGrowthTableJohnsonECCC}},
-\code{\link{trajectoriesFromBayesian}()},
-\code{\link{trajectoriesFromNational}()},
-\code{\link{trajectoriesFromSummary}()},
-\code{\link{trajectoriesFromSummaryForApp}()}
+\code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
+\code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
+\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
 }
 \concept{demography}

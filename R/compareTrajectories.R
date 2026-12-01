@@ -14,6 +14,8 @@
 #' @param simInitial Initial simulation results, produced by calling
 #'   [trajectoriesFromNational()], [trajectoriesFromBayesian()], or [trajectoriesFromSummary()]
 #'
+#' @inheritSection timeDefaults Interpretation of Years
+#' 
 #' @return a list of tables:
 #' * rr.summary.all: Mean parameter values for each year and standard deviation,
 #'   upper and lower credible intervals projected by the Bayesian model, as well
@@ -57,6 +59,11 @@ compareTrajectories <- function(caribouBayesDemogMod,
   }else{
     result <- caribouBayesDemogMod
   }
+  if(!hasName(result, "surv_data") | !hasName(result, "recruit_data") | !hasName(result, "summary") ){
+    stop("caribouBayesDemogMod must contain summary, surv_data, and recruit_data. ",
+         "Have you processed the model results with a trajectoriesFrom function?")
+  }
+  
   survInput <- result$surv_data
   recInput <- result$recruit_data
   distInput <- caribouBayesDemogMod$inData$disturbanceIn
@@ -80,7 +87,7 @@ compareTrajectories <- function(caribouBayesDemogMod,
     obsSurv <- subset(survInput,select=c(PopulationName,Year,mean))
     names(obsSurv)[names(obsSurv)=="mean"]="Mean"
   }
-  obsSurv$Parameter <- "Adult female survival"
+  obsSurv$Metric <- "Adult female survival"
   obsSurv$MetricTypeID <- "S"
   obsSurv$Type <- "observed"    
   
@@ -94,25 +101,25 @@ compareTrajectories <- function(caribouBayesDemogMod,
     obsRec <- subset(recInput,select=c(PopulationName,Year,mean))
     names(obsRec)[names(obsRec)=="mean"]="Mean"
   }
-  obsRec$Parameter <- "Recruitment"
+  obsRec$Metric <- "Recruitment"
   obsRec$MetricTypeID <- "R"
   obsRec$Type <- "observed"
 
-  #hist(subset(rr.summary,Parameter=="Recruitment")$Mean)
+  #hist(subset(rr.summary,Metric=="Recruitment")$Mean)
   
-  obsAll <- rbind(subset(obsRec, select = c("PopulationName","Year", "Mean", "Parameter", "MetricTypeID",
+  obsAll <- rbind(subset(obsRec, select = c("PopulationName","Year", "Mean", "Metric", "MetricTypeID",
                                             "Type")),
-                  subset(obsSurv, select = c("PopulationName","Year", "Mean", "Parameter", "MetricTypeID",
+                  subset(obsSurv, select = c("PopulationName","Year", "Mean", "Metric", "MetricTypeID",
                                              "Type")))
   
   if(!is.null(exData)){
     
-    exData <- merge(exData,unique(subset(rr.summary,select=c(MetricTypeID,Parameter))),all.x=T)
+    exData <- merge(exData,unique(subset(rr.summary,select=c(MetricTypeID, Metric))),all.x=T)
     names(exData)[names(exData)=="Amount"] = "Mean"
     exData$Type = "true"
     
     obsAll <- rbind(obsAll,
-                    subset(exData, select = c("PopulationName","Year", "Mean", "Parameter", "MetricTypeID",
+                    subset(exData, select = c("PopulationName","Year", "Mean", "Metric", "MetricTypeID",
                                               "Type")))
   } 
 
@@ -127,37 +134,40 @@ compareTrajectories <- function(caribouBayesDemogMod,
   if(!is.null(simInitial)){
     summaries <- simInitial$summary
 
-    if(hasName(summaries,"AnthroID")&&any(!is.na(summaries$AnthroID))){
-      
-      if(!hasName(summaries,"Year")&!is.element("Anthro",names(dist_params))){
-        stop("Set disturbance in bayesianTrajectoryWorkflow function call in order to compare to national model simulations.", call. = FALSE)
-      }
+    if(!hasName(summaries,"Year")&!hasName(dist_params,"Anthro")){
+      stop("Set disturbance in bayesianTrajectoryWorkflow function call in order to compare to national model simulations.", call. = FALSE)
+    }
+    
+    if(hasName(summaries,"AnthroID")&&any(!is.na(summaries$AnthroID))&&hasName(dist_params,"Anthro")){
       #only fill in national sims if simInitial is from national model
       if(!(hasName(simInitial,"surv_data"))&!all(unique(distInput$Anthro) %in% summaries$AnthroID)){
         message("recalculating initial sims to match anthropogenic distubance scenario")
         simInitial <- trajectoriesFromNational(cPars=paramTable)
         summaries <- simInitial$summary
       }
-      #remove irrelevant disturbance combinations from the summaries
-      distMerge <- subset(dist_params, 
-                          select=c(Anthro,Fire_excl_anthro,Year))
-      if(hasName(summaries,"Year")){
-        if(!all(dist_params$Year %in% summaries$Year)){
-          distMerge <- filter(distMerge, Year %in% summaries$Year)
-        }  
-      }
       
-      distMerge$Fire_excl_anthro=round(distMerge$Fire_excl_anthro);
-      distMerge$Anthro=round(distMerge$Anthro)
-      distMerge=unique(distMerge)
-      names(distMerge) <- c("AnthroID","Fire_excl_anthroID","Year")
-      tt<- merge(summaries,distMerge)
-      check <- unique(subset(tt,select=names(distMerge)))
-      if(nrow(check)!=nrow(distMerge)){
-        stop("Handle this case")
+      if(hasName(dist_params,"Anthro")){
+        #remove irrelevant disturbance combinations from the summaries
+        distMerge <- subset(dist_params, 
+                            select=c(Anthro,Fire_excl_anthro,Year))
+        if(hasName(summaries,"Year")){
+          if(!all(dist_params$Year %in% summaries$Year)){
+            distMerge <- filter(distMerge, Year %in% summaries$Year)
+          }  
+        }
+        
+        distMerge$Fire_excl_anthro=round(distMerge$Fire_excl_anthro);
+        distMerge$Anthro=round(distMerge$Anthro)
+        distMerge=unique(distMerge)
+        names(distMerge) <- c("AnthroID","Fire_excl_anthroID","Year")
+        tt<- merge(summaries,distMerge)
+        check <- unique(subset(tt,select=names(distMerge)))
+        if(nrow(check)!=nrow(distMerge)){
+          stop("Handle this case")
+        }
+        simBigO<-tt
+        simBigO$AnthroID=NULL;simBigO$Fire_excl_anthroID=NULL
       }
-      simBigO<-tt
-      simBigO$AnthroID=NULL;simBigO$Fire_excl_anthroID=NULL
     }else{
       summaries$AnthroID=NULL;summaries$Fire_excl_anthroID=NULL
       by_col <- intersect(names(summaries), names(dist_params))
