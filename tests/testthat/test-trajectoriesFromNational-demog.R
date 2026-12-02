@@ -9,6 +9,7 @@ test_that("sample trajectories are not returned when the national model is used"
   noDist <- trajectoriesFromNational(forceUpdate = TRUE)
   
   expect_null(noDist$samples)
+  expect_null(noDist$summary$fromRates)
 })
 
 test_that("Can set constant Anthro", {
@@ -46,14 +47,16 @@ test_that("get samples by default and projects over time when Year supplied",{
                                     interannualVar = FALSE, useQuantiles = TRUE,
                                     N0 = N0in, numSteps = 10)
   expect_named(wDist, c("summary", "samples"))
+  expect_true("fromRates" %in% names(wDist$summary))
   
   if(interactive()){
-    proj <- ggplot(data = wDist$samples, aes(x = Timestep, y = Amount, colour = Replicate,
-                                             group = Replicate)) +
-      geom_line() +
-      facet_wrap(~MetricTypeID, scales = "free") +
-      xlab("Time") +
-      theme(legend.position = "none")
+    proj <- plotTrajectories(
+      wDist,
+      metrics = c("Adult female survival","Recruitment","Adjusted recruitment",
+                  "Population growth rate","Female population size","c",
+                  "Expected survival","Expected recruitment",
+                  "Expected growth rate")
+    )
     proj
   }
   

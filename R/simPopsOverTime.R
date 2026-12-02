@@ -22,6 +22,7 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
       onePop <- TRUE
     }
   }
+
   for (ts in 1:numSteps) {
     if(dynamicRates){
       if(onePop){
@@ -39,10 +40,17 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
     S_use <- na.omit(S_use)
     if (ts == 1) {
       if(inherits(N0, "data.frame")){
-        # ensure matching order of rows
-        N0 <- N0[match(rownames(S_use), N0$PopulationName), ]
+        if("PopulationName" %in% names(N0)){
+          # ensure matching order of rows
+          N0 <- N0[match(rownames(S_use), N0$PopulationName), ]
+        } else {
+          if(nrow(N0) > 1){
+            stop("N0 must have a PopulationName column when it has more than one row")
+          }
+        }
         N0 <- addN0Variation(N0)$N0
-      } else if(length(unique(N0)) == 1){
+      } 
+      if(length(unique(N0)) == 1){
         N0 <- rep(unique(N0), nrow(R_use))
       } 
       
@@ -74,8 +82,9 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
         if(length(unique(N0)) > 1){
           stop("Range of N0 only supported for static rates when there are NAs in R_samp")
         }
+        
         # Add rows missing in previous rounds and set N to N0
-        outBit <- left_join(R_use %>% tibble::rownames_to_column(),
+        outBit <- left_join(R_use %>% tibble::as_tibble(rownames = "rowname"),
                             outBit %>% select(-N0) %>% mutate(id = as.character(id)),
                             by = join_by(rowname == id)) %>% 
           mutate(N = ifelse(is.na(N), unique(N0), N)) %>% 

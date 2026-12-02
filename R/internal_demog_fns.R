@@ -62,7 +62,7 @@ convertTrajectories<-function(trajectories){
 #' @family demography
 #'
 #' @rdname simulateTrajectoriesFromPosterior
-summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
+summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL){
   simSum <- trajectories  %>% 
     # better Nbar added below
     filter(MetricTypeID != "Nbar") %>%  
@@ -73,9 +73,11 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
               probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
               median = median(Amount,na.rm=T))
 
-  simSum <- full_join(simSum, 
-                      getPopSizeCTFromRSNbar(simSum, N0),
-                      by = c("Year", "PopulationName", "MetricTypeID"))
+  if(!is.null(N0)){
+    simSum <- full_join(simSum, 
+                        getPopSizeCTFromRSNbar(simSum, N0),
+                        by = c("Year", "PopulationName", "MetricTypeID"))
+  } 
   
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
                                       "Sbar","Rbar","Xbar","lambda_bar"),
@@ -103,7 +105,18 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0){
 #' scenarios. This ignores parameter uncertainty, interannual variation and
 #' density dependence.
 #' @noRd
-getPopSizeCTFromRSNbar <- function(summary,N0){
+getPopSizeCTFromRSNbar <- function(summary, N0){
+  # some pops from trajFromNatl don't have unique pop names
+  ambig_pops <- nrow(distinct(summary, Year, PopulationName)) <
+    nrow(distinct(summary, Year, PopulationName, AnthroID))
+  
+  if(ambig_pops){
+    # create identifier for different populations
+    summary <- summary %>% 
+      mutate(.by = c(Year, PopulationName, MetricTypeID), 
+             "occurence" = row_number(), 
+             PopulationName = paste0(PopulationName, "_", occurence))
+  }
   
   # using matrix allows for variation over time which is not currently present
   # using median to recover Rbar and Sbar since it seems more reliable when sd
@@ -111,7 +124,8 @@ getPopSizeCTFromRSNbar <- function(summary,N0){
   Rbar_mat <- summary |> 
     filter(MetricTypeID == "Rbar") |> 
     arrange(Year) |> 
-    pivot_wider(names_from = Year, values_from = median, names_prefix = "Rbar") |> 
+    pivot_wider(id_cols = PopulationName, names_from = Year, 
+                values_from = median, names_prefix = "Rbar") |> 
     select(PopulationName, contains("Rbar")) |> 
     tibble::column_to_rownames("PopulationName") |> 
     as.matrix()
@@ -119,13 +133,14 @@ getPopSizeCTFromRSNbar <- function(summary,N0){
   Sbar_mat <- summary |> 
     filter(MetricTypeID == "Sbar") |> 
     arrange(Year) |> 
-    pivot_wider(names_from = Year, values_from = median, names_prefix = "Sbar") |> 
+    pivot_wider(id_cols = PopulationName, names_from = Year,
+                values_from = median, names_prefix = "Sbar") |> 
     select(PopulationName, contains("Sbar")) |>  
     tibble::column_to_rownames("PopulationName") |> 
     as.matrix()
 
   # make expected population size trajectory
-  mean_sim <- simPopsOverTime(N0 = N0 %>% select(PopulationName, N0), 
+  mean_sim <- simPopsOverTime(N0 = N0 %>% select(any_of("PopulationName"), N0), 
                               R_samp = Rbar_mat,
                               S_samp = Sbar_mat, 
                               numSteps = ncol(Sbar_mat), 
@@ -136,16 +151,15 @@ getPopSizeCTFromRSNbar <- function(summary,N0){
                               progress = FALSE) |> 
     mutate(time = gsub("Rbar", "", time) |> as.numeric())
   
+  if(ambig_pops){
+    mean_sim <- mean_sim %>%
+      separate_wider_delim(id, names = c("id", "occurence"),
+                           delim = "_")
+  }
+  
   mean_sim |> 
     mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N", 
            .keep = "none")
-  #TO DO: 
-  #add mean_sim to summary in a way that allows us to use it (optionally) as a central tendency 
-  #in the plotting of N, while also making clear that it is neither the mean or the median of the distribution.
-  #Do this by adding a new column to summary with a new metric for N
-  
-  #Make getPopSizeCTFromRSNbar into a utility function that modifies the summary table each time it is created.
-  #I believe that means adding as final step in summarizeTrajectories.
 }
 
 
