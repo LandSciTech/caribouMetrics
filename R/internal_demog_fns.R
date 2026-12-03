@@ -74,11 +74,9 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
               median = median(Amount,na.rm=T))
 
   if(!is.null(N0) && !all(is.na(N0)) && "Sbar" %in% unique(simSum$MetricTypeID)){
-    by_cols <- c("Year", "PopulationName", "MetricTypeID","AnthroID", "Fire_excl_anthroID")
-    by_cols <- intersect(colnames(simSum), by_cols)
     simSum <- full_join(simSum, 
                         getPopSizeCTFromRSNbar(simSum, N0),
-                        by = by_cols)
+                        by = c("Year", "PopulationName", "MetricTypeID"))
   } 
   
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
@@ -110,15 +108,14 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
 getPopSizeCTFromRSNbar <- function(summary, N0){
   # some pops from trajFromNatl don't have unique pop names
   ambig_pops <- nrow(distinct(summary, Year, PopulationName)) <
-    nrow(select(summary, any_of(c("Year", "PopulationName", "AnthroID",
-                                  "Fire_excl_anthroID"))) %>% 
-           distinct())
+    nrow(select(summary, any_of(c("Year", "PopulationName", "AnthroID"))) %>% distinct())
   
   if(ambig_pops){
     # create identifier for different populations
     summary <- summary %>% 
       mutate(.by = c(Year, PopulationName, MetricTypeID), 
-             PopulationName = paste0(PopulationName, "_", AnthroID, "_", Fire_excl_anthroID))
+             "occurence" = row_number(), 
+             PopulationName = paste0(PopulationName, "_", occurence))
   }
   
   # using matrix allows for variation over time which is not currently present
@@ -165,15 +162,13 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
   
   if(ambig_pops){
     mean_sim <- mean_sim %>%
-      separate_wider_delim(id, names = c("id", "AnthroID", "Fire_excl_anthroID"),
-                           delim = "_") %>% 
-      mutate(across(c("AnthroID", "Fire_excl_anthroID"), as.numeric))
+      separate_wider_delim(id, names = c("id", "occurence"),
+                           delim = "_")
   }
   
   mean_sim |> 
-    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N") %>% 
-    select(fromRates, PopulationName, Year, MetricTypeID, 
-           any_of(c( "AnthroID", "Fire_excl_anthroID")))
+    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N", 
+           .keep = "none")
 }
 
 
