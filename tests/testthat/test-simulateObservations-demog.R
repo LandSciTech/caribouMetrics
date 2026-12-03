@@ -300,18 +300,27 @@ test_that("JAGS mod works and the trajectory can include disturbance", {
   #devtools::document();devtools::load_all()
   scns10 <- getScenarioDefaults(collarCount = 5, cowMult = 2, 
                                 projYears = 100)
-  mod_jags <- estimateBayesianRates(surv_data = bboudata::bbousurv_multi %>% filter(Year > 2005), 
-                                    recruit_data = bboudata::bbourecruit_multi %>% filter(Year > 2005),
-                                    N0=1000,
-                                    disturbance = bind_rows(
-                                      data.frame(PopulationName = "A", Year=seq(2005,2017),
-                                                 Anthro=5,Fire_excl_anthro=0.2),
-                                      data.frame(PopulationName = "B", Year=seq(2005,2017),
-                                                 Anthro=10,Fire_excl_anthro=2),
-                                      data.frame(PopulationName = "C", Year=seq(2005,2017),
-                                                 Anthro=2,Fire_excl_anthro=1),
+  
+  mod_flc <- here::here("results/test_bbou_dist_multpop.rds")
+  if (file.exists(mod_flc)) {
+    mod_jags <- readRDS(mod_flc)
+  } else {
+    mod_jags <- estimateBayesianRates(surv_data = bboudata::bbousurv_multi %>% filter(Year > 2005), 
+                                      recruit_data = bboudata::bbourecruit_multi %>% filter(Year > 2005),
+                                      N0=1000,
+                                      disturbance = bind_rows(
+                                        data.frame(PopulationName = "A", Year=seq(2005,2017),
+                                                   Anthro=5,Fire_excl_anthro=0.2),
+                                        data.frame(PopulationName = "B", Year=seq(2005,2017),
+                                                   Anthro=10,Fire_excl_anthro=2),
+                                        data.frame(PopulationName = "C", Year=seq(2005,2017),
+                                                   Anthro=2,Fire_excl_anthro=1),
                                       ),
-                                    niters=15)
+                                      niters=15, return_mcmc = TRUE)
+    if(dir.exists(dirname(mod_flc))){
+      saveRDS(mod_jags, mod_flc)
+    }
+  }
   
   trajs <- trajectoriesFromBayesian(mod_jags)$samples
   

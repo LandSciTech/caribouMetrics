@@ -3,9 +3,10 @@ test_that("works without disturbance", {
   if (file.exists(mod_flc)) {
     bbouNoDist <- readRDS(mod_flc)
   } else {
-    bbouNoDist <- estimateBayesianRates(bboudata::bbousurv_a %>% filter(Year > 2010),
-                                       bboudata::bbourecruit_a %>% filter(Year > 2010),
-                                       N0 = NA, return_mcmc = T, niters = 3000
+    bbouNoDist <- estimateBayesianRates(
+      bboudata::bbousurv_a %>% getCaribouYear() %>% filter(CaribouYear %>% between(2010, 2015)),
+      bboudata::bbourecruit_a %>% getCaribouYear() %>% filter(CaribouYear %>% between(2010, 2015)),
+      N0 = NA, return_mcmc = T, niters = 3000
     )
     if(dir.exists(dirname(mod_flc))){
       saveRDS(bbouNoDist, mod_flc)
@@ -15,6 +16,8 @@ test_that("works without disturbance", {
   trajNoDist <- trajectoriesFromBayesian(bbouNoDist)
   
   expect_is(trajNoDist, "list")
+  
+  expect_true(hasName(trajNoDist$summary, "fromRates"))
   
   pltNoDist <- plotTrajectories(trajNoDist)
   
@@ -46,7 +49,7 @@ test_that("works with disturbance and N0 variation", {
   }
   
   # plot works with beta model
-  rec_mean_plt <- plotMeans(bbouDist, metrics = "Recruitment")
+  rec_mean_plt <- plotMeans(bbouDist, metrics = "Survival")
   
   expect_is(rec_mean_plt[[1]], "ggplot")
   

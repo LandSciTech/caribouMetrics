@@ -73,7 +73,7 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
               probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
               median = median(Amount,na.rm=T))
 
-  if(!is.null(N0)){
+  if(!is.null(N0) && !all(is.na(N0)) && "Sbar" %in% unique(simSum$MetricTypeID)){
     simSum <- full_join(simSum, 
                         getPopSizeCTFromRSNbar(simSum, N0),
                         by = c("Year", "PopulationName", "MetricTypeID"))
@@ -108,7 +108,7 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
 getPopSizeCTFromRSNbar <- function(summary, N0){
   # some pops from trajFromNatl don't have unique pop names
   ambig_pops <- nrow(distinct(summary, Year, PopulationName)) <
-    nrow(distinct(summary, Year, PopulationName, AnthroID))
+    nrow(select(summary, any_of(c("Year", "PopulationName", "AnthroID"))) %>% distinct())
   
   if(ambig_pops){
     # create identifier for different populations
@@ -139,8 +139,17 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
     tibble::column_to_rownames("PopulationName") |> 
     as.matrix()
 
+  if(nrow(Sbar_mat) == 0){
+    # there are no "bar" values of rates
+    return(summary %>% distinct(PopulationName, Year) %>% 
+             mutate(fromRates = NA, MetricTypeID = "N"))
+  }
+  
   # make expected population size trajectory
-  mean_sim <- simPopsOverTime(N0 = N0 %>% select(any_of("PopulationName"), N0), 
+  if(inherits(N0, "data.frame")){
+    N0 <- N0 %>% select(any_of("PopulationName"), N0)
+  }
+  mean_sim <- simPopsOverTime(N0 = N0, 
                               R_samp = Rbar_mat,
                               S_samp = Sbar_mat, 
                               numSteps = ncol(Sbar_mat), 

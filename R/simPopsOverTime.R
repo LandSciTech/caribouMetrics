@@ -45,7 +45,8 @@ simPopsOverTime <- function(N0, numSteps, R_samp, S_samp, interannualVar, dynami
           N0 <- N0[match(rownames(S_use), N0$PopulationName), ]
         } else {
           if(nrow(N0) > 1){
-            stop("N0 must have a PopulationName column when it has more than one row")
+            message("N0 has no PopulationName column, assuming it is in the ",
+                    "same order as R_use/S_use.")
           }
         }
         N0 <- addN0Variation(N0)$N0
