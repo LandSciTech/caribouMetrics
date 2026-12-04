@@ -1,4 +1,4 @@
-prepareTrajectories <- function(trajs, returnSamples){
+prepareTrajectories <- function(trajs, returnSamples, N0 = NULL){
   #trajs = mod_samps
   #get the lambda percentile for each id - to allow users to select extreme examples
   simSum <- trajs  %>%
@@ -11,6 +11,6 @@ prepareTrajectories <- function(trajs, returnSamples){
   
   trajs <- convertTrajectories(trajs)
   
-  simSum <- summarizeTrajectories(trajs, returnSamples = returnSamples)
+  simSum <- summarizeTrajectories(trajs, returnSamples = returnSamples, N0)
   return(simSum)
 }

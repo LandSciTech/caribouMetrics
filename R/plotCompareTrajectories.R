@@ -48,7 +48,7 @@
 #' plotCompareTrajectories(out_tbl, metric = "Recruitment")
 plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound = 1,
                    facetVars = NULL, labFontSize = 14, legendPosition="right",breakInterval=1,
-                   typeLabels = c("Bayesian","initial")) {
+                   typeLabels = c("Bayesian","initial"),centralTendency="Mean") {
   # modTables= posteriorResult; metric = "Recruitment"; lowBound=0; highBound = 0.85
   # legendPosition="none";breakInterval=breakInterval;labFontSize=labFontSize
   # facetVars = NULL
@@ -89,7 +89,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
   }
 
   testTable(allRes, req_col_names = c("Year", "Metric", "Mean", 
-                                      "lower", "upper"),
+                                      "lower", "upper","median"),
             acc_vals = list(Metric = exp_param_nms))
   
   if (is.null(facetVars)) {
@@ -132,7 +132,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
       mergeBit <- unique(subset(df,select=missing))
       simRange <- merge(unique(simRange),mergeBit)
     }
-    nameSel <- c(c("Year", "Mean", "lower", "upper", "Type"), facetVars)
+    nameSel <- c(c("Year", centralTendency, "lower", "upper", "Type"), facetVars)
     df <- rbind(subset(df, select = nameSel), subset(simRange, select = nameSel))
     
     df$grp <- df$Type
@@ -149,14 +149,14 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
               " scenarios identify them using the facetVars")
     }
     
-    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]], 
+    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]], 
                                            fill = .data[["Type"]], col = .data[["Type"]]))
   } else {
-    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]))
+    x1 <- ggplot2::ggplot(df, ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]]))
   }
   x2 <- x1 + ggplot2::theme_classic() + ggplot2::xlab("Year") +
     ggplot2::ylab(metric) +
-    ggplot2::geom_line(ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]]), 
+    ggplot2::geom_line(ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]]), 
                        linewidth = 1.75) +
     ggplot2::scale_color_discrete(type=pal2, name = NULL)+
     ggplot2::theme(
@@ -186,7 +186,7 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
       obs$obsError[obs$Type == "observed"] <- TRUE
       obs <- filter(obs, !is.na(.data$Mean))
       x2 <- x2 + ggplot2::geom_point(data = obs,
-                                     ggplot2::aes(x = .data[["Year"]], y = .data[["Mean"]],
+                                     ggplot2::aes(x = .data[["Year"]], y = .data[[centralTendency]],
                                                   shape = .data[["obsError"]]), 
                                      col = "black", fill = "black", inherit.aes = FALSE,
                                      show.legend = TRUE) +
@@ -233,6 +233,13 @@ plotCompareTrajectories <- function(modTables, metric, lowBound = 0, highBound =
 #'   samples not included in `caribouBayesDemogMod`.
 #' @param metrics character. A vector of Metrics to be included as facets
 #'   in the plot.
+#' @inheritParams estimateBayesianRates
+#' @param multicolour_samples logical. Should sample trajectories be shown in
+#'   different colours when there is only one population?
+#' @param ribbon logical. Should a ribbon be plotted using the upper and lower
+#'   bounds?
+#' @param add_N0 logical. Should year 0 be added to plots of Female population
+#'   size based on N0?
 #'
 #' @export
 #' 
@@ -258,7 +265,16 @@ plotTrajectories <- function(caribouBayesDemogMod,
                              metrics = c("Adult female survival","Recruitment","Adjusted recruitment",
                                          "Population growth rate","Female population size","c",
                                          "Expected survival","Expected recruitment",
-                                         "Expected adjusted recruitment","Expected growth rate")){
+                                         "Expected adjusted recruitment","Expected growth rate"), 
+                             i18n = NULL, 
+                             multicolour_samples = TRUE, 
+                             ribbon = TRUE, 
+                             add_N0 = FALSE,
+                             centralTendency = "Mean"){
+  if(is.null(i18n)){
+    i18n <- list(t = function(x)paste0(x))
+  }
+  
   if(!hasName(caribouBayesDemogMod, "summary")){
     stop("caribouBayesDemogMod must contain a summary table.")
   }
@@ -272,9 +288,33 @@ plotTrajectories <- function(caribouBayesDemogMod,
     filter(Metric %in% metrics)
   names <- caribouBayesDemogMod$summary %>% select(MetricTypeID, Metric) %>% unique()
   
-  base <- ggplot2::ggplot(data = caribouBayesDemogMod$summary)+
-    ggplot2::facet_wrap(~Metric, scales = "free") +
-    ggplot2::ylab("")
+  if(is.null(caribouBayesDemogMod$summary$Year)){
+    caribouBayesDemogMod$summary$Year <- caribouBayesDemogMod$summary$Timestep 
+  }
+  
+  if(add_N0){
+    caribouBayesDemogMod$summary <- caribouBayesDemogMod$summary %>%
+      bind_rows(
+        caribouBayesDemogMod$popInfo |>
+          summarise(.by = PopulationName, Mean = mean(N0),
+                    median = median(N0), 
+                    MetricTypeID = "N", 
+                    fromRates = median(N0),
+                    Metric = "Female population size") |> 
+          full_join(caribouBayesDemogMod$summary %>% 
+                      summarise(.by = PopulationName, Year = min(Year) - 1), 
+                    by = "PopulationName")
+      ) 
+  }
+  
+  if(length(metrics) == 1){
+    base <- ggplot2::ggplot(data = caribouBayesDemogMod$summary)+
+      ggplot2::ylab(metrics)
+  } else {
+    base <- ggplot2::ggplot(data = caribouBayesDemogMod$summary)+
+      ggplot2::facet_wrap(~Metric, scales = "free") +
+      ggplot2::ylab("") 
+  }
   
   if(hasName(caribouBayesDemogMod,"samples")){
     caribouBayesDemogMod$samples <- caribouBayesDemogMod$samples %>%
@@ -282,38 +322,68 @@ plotTrajectories <- function(caribouBayesDemogMod,
       merge(names) %>%
       filter(as.numeric(as.factor(Replicate))<=replicates)
     
-    if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2){
+    if(is.null(caribouBayesDemogMod$samples$Year)){
+      caribouBayesDemogMod$samples$Year <- caribouBayesDemogMod$samples$Timestep 
+    }
+    
+    if(add_N0){
+      caribouBayesDemogMod$samples <- caribouBayesDemogMod$samples %>%
+        bind_rows(
+          caribouBayesDemogMod$samples %>% 
+            filter(Year == min(Year)) %>% 
+            distinct(PopulationName, Replicate, Year = min(Year) - 1, MetricTypeID = "N") %>%
+            left_join(caribouBayesDemogMod$popInfo %>% 
+                        mutate(Replicate = paste0("x", id),
+                               PopulationName, Amount = N0, .keep = "none"),
+                      by = join_by(PopulationName, Replicate))
+        )
+    }
+    
+    if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2 && multicolour_samples){
       proj_samp <- base+
         ggplot2::geom_line(data=caribouBayesDemogMod$samples,
-                           ggplot2::aes(x=Year,y=Amount,colour=Replicate,group=Replicate), 
+                           ggplot2::aes(x=Year,y=Amount,colour=Replicate,group=Replicate,
+                                        linewidth = 1), 
                            inherit.aes = FALSE)   
     } else {
       proj_samp <- base+
         ggplot2::geom_line(data=caribouBayesDemogMod$samples,
                            ggplot2::aes(x=Year,y=Amount,colour=PopulationName, 
-                                        group=interaction(Replicate, PopulationName)), 
-                           inherit.aes = FALSE, alpha = 0.6) 
+                                        group=interaction(Replicate, PopulationName),
+                                        linewidth = 1), 
+                           inherit.aes = FALSE, alpha = 0.4) 
     }
   } else {
     proj_samp <- base
   }
   
-  if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2){
+  if(n_distinct(caribouBayesDemogMod$summary$PopulationName) < 2 && multicolour_samples){
     proj <- proj_samp+
-      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper)+
-      ggplot2::geom_ribbon(fill="grey", alpha = 0.4) +
-      ggplot2::geom_line(colour="black",linewidth=2)+
+      ggplot2::aes(x=Year,y=.data[[centralTendency]],ymin=lower,ymax=upper) +
+      ggplot2::geom_line(colour="black",ggplot2::aes(linewidth=2))+
       ggplot2::theme(legend.position = "none")
+    
+    if(ribbon){
+      proj <- proj +
+        ggplot2::geom_ribbon(fill="grey", alpha = 0.4, colour = NA)
+    }
   } else {
     proj <- proj_samp+
-      ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper, 
+      ggplot2::aes(x=Year,y=.data[[centralTendency]],ymin=lower,ymax=upper, 
                    group = PopulationName, colour = PopulationName, 
-                   fill = PopulationName)+
-      ggplot2::geom_ribbon(alpha = 0.2) +
-      ggplot2::geom_line(linewidth=2)
+                   fill = PopulationName) +
+      ggplot2::geom_line(ggplot2::aes(linewidth=2))
+    if(ribbon){
+      proj <- proj +
+        ggplot2::geom_ribbon(alpha = 0.2, colour = NA)
+    }
   }
   
-  proj
+  proj+
+    ggplot2::labs(linewidth = "Trajectory")+
+    ggplot2::scale_linewidth_continuous(range = c(1, 2), breaks = c(1,2),
+                                      labels = c("Plausible",
+                                                stringr::str_to_sentence(centralTendency)))
   
 }
 

@@ -78,6 +78,7 @@ Caribou demography functions:
 \code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
 \code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
 \code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=fillDisturbance]{fillDisturbance()}},
 \code{\link[=getCaribouYear]{getCaribouYear()}},
 \code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
 \code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
@@ -88,7 +89,6 @@ Caribou demography functions:
 \code{\link[=simulateObservations]{simulateObservations()}},
 \code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
 \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
-\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
-\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}}
 }
 \concept{demography}

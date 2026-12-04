@@ -62,25 +62,34 @@ convertTrajectories<-function(trajectories){
 #' @family demography
 #'
 #' @rdname simulateTrajectoriesFromPosterior
-summarizeTrajectories <- function(trajectories,returnSamples=T){
+summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL){
+  simSum <- trajectories  %>% 
+    # better Nbar added below
+    filter(MetricTypeID != "Nbar") %>%  
+    summarise(.by = any_of(c("Year","PopulationName","MetricTypeID","AnthroID",
+                             "Fire_excl_anthroID")),
+              Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
+              upper = quantile(Amount, 0.975,na.rm=T),
+              probViable = if(all(grepl("lambda", MetricTypeID))) mean(Amount > 0.99, na.rm = TRUE) else NA,
+              median = median(Amount,na.rm=T))
 
-  if(hasName(trajectories,"AnthroID")){  
-    simSum <- trajectories  %>%
-      group_by(Year,PopulationName,MetricTypeID,AnthroID,Fire_excl_anthroID) %>%
-      summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
-  }else{
-    simSum <- trajectories  %>%
-      group_by(Year,PopulationName,MetricTypeID) %>%
-      summarize(Mean = mean(Amount,na.rm=T), lower = quantile(Amount, 0.025,na.rm=T),
-                upper = quantile(Amount, 0.975,na.rm=T),probViable=mean(Amount > 0.99,na.rm=T))
-  }  
+  if(!is.null(N0) && !all(is.na(N0)) && "Sbar" %in% unique(simSum$MetricTypeID)){
+    popSizeCT <- getPopSizeCTFromRSNbar(simSum, N0)
+    by_cols <- c("Year", "PopulationName", "MetricTypeID","AnthroID", "Fire_excl_anthroID")
+    by_cols <- intersect(colnames(popSizeCT), by_cols)
+    simSum <- full_join(simSum, 
+                        popSizeCT,
+                        by = by_cols)
+  } 
+  
   names = data.frame(MetricTypeID = c("survival","recruitment","X", "lambda","N","c",
                                       "Sbar","Rbar","Xbar","lambda_bar"),
                      Metric = c("Adult female survival","Recruitment","Adjusted recruitment",
-                                   "Population growth rate","Female population size","c",
-                                   "Expected survival","Expected recruitment","Expected adjusted recruitment","Expected growth rate"
-                                   ))
+                                "Population growth rate","Female population size","c",
+                                "Expected survival","Expected recruitment","Expected adjusted recruitment",
+                                "Expected growth rate"
+                     ))
+  
   simSum=merge(simSum,names)
   trajectories <- merge(trajectories, names, all.x = TRUE)
   if (returnSamples){
@@ -91,6 +100,83 @@ summarizeTrajectories <- function(trajectories,returnSamples=T){
 
   return(simBig)
 }
+
+#' Calculate expected population size from Rbar and Sbar
+#'
+#' This is a good way to show central tendency of population size since it can
+#' show population size given expected rates rather than summarizing across
+#' scenarios. This ignores parameter uncertainty, interannual variation and
+#' density dependence.
+#' @noRd
+getPopSizeCTFromRSNbar <- function(summary, N0){
+  # some pops from trajFromNatl don't have unique pop names
+  ambig_pops <- nrow(distinct(summary, Year, PopulationName)) <
+    nrow(select(summary, any_of(c("Year", "PopulationName", "AnthroID",
+                                  "Fire_excl_anthroID"))) %>% 
+           distinct())
+  
+  if(ambig_pops){
+    # create identifier for different populations
+    summary <- summary %>% 
+      mutate(.by = c(Year, PopulationName, MetricTypeID), 
+             PopulationName = paste0(PopulationName, "_", AnthroID, "_", Fire_excl_anthroID))
+  }
+  
+  # using matrix allows for variation over time which is not currently present
+  # using median to recover Rbar and Sbar since it seems more reliable when sd
+  # is large but mean is high eg close to boundary
+  Rbar_mat <- summary |> 
+    filter(MetricTypeID == "Rbar") |> 
+    arrange(Year) |> 
+    pivot_wider(id_cols = PopulationName, names_from = Year, 
+                values_from = median, names_prefix = "Rbar") |> 
+    select(PopulationName, contains("Rbar")) |> 
+    tibble::column_to_rownames("PopulationName") |> 
+    as.matrix()
+  
+  Sbar_mat <- summary |> 
+    filter(MetricTypeID == "Sbar") |> 
+    arrange(Year) |> 
+    pivot_wider(id_cols = PopulationName, names_from = Year,
+                values_from = median, names_prefix = "Sbar") |> 
+    select(PopulationName, contains("Sbar")) |>  
+    tibble::column_to_rownames("PopulationName") |> 
+    as.matrix()
+
+  if(nrow(Sbar_mat) == 0){
+    # there are no "bar" values of rates
+    return(summary %>% distinct(PopulationName, Year) %>% 
+             mutate(fromRates = NA, MetricTypeID = "N"))
+  }
+  
+  # make expected population size trajectory
+  if(inherits(N0, "data.frame")){
+    N0 <- N0 %>% select(any_of("PopulationName"), N0)
+  }
+  mean_sim <- simPopsOverTime(N0 = N0, 
+                              R_samp = Rbar_mat,
+                              S_samp = Sbar_mat, 
+                              numSteps = ncol(Sbar_mat), 
+                              interannualVar = FALSE, 
+                              dynamicRates = TRUE, 
+                              K = FALSE,
+                              probOption = "continuous",
+                              progress = FALSE) |> 
+    mutate(time = gsub("Rbar", "", time) |> as.numeric())
+  
+  if(ambig_pops){
+    mean_sim <- mean_sim %>%
+      separate_wider_delim(id, names = c("id", "AnthroID", "Fire_excl_anthroID"),
+                           delim = "_") %>% 
+      mutate(across(c("AnthroID", "Fire_excl_anthroID"), as.numeric))
+  }
+  
+  mean_sim |> 
+    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N") %>% 
+    select(fromRates, PopulationName, Year, MetricTypeID, 
+           any_of(c( "AnthroID", "Fire_excl_anthroID")))
+}
+
 
 # Helpers for simulateObservations -----------------------------------------
 

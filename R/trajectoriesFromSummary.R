@@ -27,7 +27,7 @@
 #' 
 #' @returns
 #' If doSummary is TRUE and returnSamples is TRUE a list with elements:
-#'    * summary: a data.frame mean, lower (2.5%) and upper (97.5%) for each metric. 
+#'    * summary: a data.frame mean, median, lower (2.5%) and upper (97.5%) for each metric. 
 #'    * samples: a data.frame providing the full range of trajectories from the model. 
 #'       It is in a long format where "Amount" gives the value for 
 #'       each metric in c, survival, recruitment, X, N, 
@@ -86,8 +86,13 @@ trajectoriesFromSummary <- function(replicates, N0, Rbar, Sbar, Riv, Siv,
     testTable(as.data.frame(Siv), req_col_names = c("S_iv_mean", "S_iv_shape"))
     results <- ratesFromLogisticSummary(Rbar, Sbar, Riv, Siv, replicates, nthin,varPersists, quiet = quiet)
   }
-  rr <- trajectoriesFromBayesian(results, N0 = N0,returnSamples = returnSamples, 
+  rr <- trajectoriesFromBayesian(bayesianResults = results, N0 = N0,returnSamples = returnSamples, 
                                  doSummary = doSummary,cPars=cPars, ...)
+  
+  #TO CONSIDER:
+  #Since we already have the input summaries in this case it may be better to use that info, 
+  #rather than summarizing over what may be a small number of trajectories.
+  
   return(rr)
 }
 

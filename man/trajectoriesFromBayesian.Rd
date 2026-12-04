@@ -35,7 +35,7 @@ If TRUE returns summaries and (if returnSamples = T) sample trajectories from pr
 \value{
 If doSummary is TRUE and returnSamples is TRUE a list with elements:
 \itemize{
-\item summary: a data.frame mean, lower (2.5\%) and upper (97.5\%) for each metric.
+\item summary: a data.frame mean, median, lower (2.5\%) and upper (97.5\%) for each metric.
 \item samples: a data.frame providing the full range of trajectories from the model.
 It is in a long format where "Amount" gives the value for
 each metric in c, survival, recruitment, X, N,
@@ -96,6 +96,7 @@ Caribou demography functions:
 \code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
 \code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
 \code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=fillDisturbance]{fillDisturbance()}},
 \code{\link[=getCaribouYear]{getCaribouYear()}},
 \code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
 \code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
@@ -105,7 +106,6 @@ Caribou demography functions:
 \code{\link{popGrowthTableJohnsonECCC}},
 \code{\link[=simulateObservations]{simulateObservations()}},
 \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
-\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
-\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}}
 }
 \concept{demography}

@@ -59,7 +59,7 @@ including progress bar}
 \code{\link[bboutools:bb_fit_recruitment]{bboutools::bb_fit_recruitment()}}.}
 }
 \value{
-If \code{return_mcmc} FALSE a data.frame containing mean survival and recruitment
+If \code{return_mcmc} FALSE a data.frame containing mean/median survival and recruitment
 estimates, standard deviation, upper and lower credible intervals, and
 interannual variability distribution parameters for each population
 projected by the Bayesian model, as well as a summary of the amount of input
@@ -118,6 +118,7 @@ Caribou demography functions:
 \code{\link[=dataFromSheets]{dataFromSheets()}},
 \code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
 \code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=fillDisturbance]{fillDisturbance()}},
 \code{\link[=getCaribouYear]{getCaribouYear()}},
 \code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
 \code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
@@ -128,7 +129,6 @@ Caribou demography functions:
 \code{\link[=simulateObservations]{simulateObservations()}},
 \code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
 \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
-\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
-\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}}
 }
 \concept{demography}

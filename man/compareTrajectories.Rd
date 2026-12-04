@@ -33,10 +33,10 @@ were simulated from.}
 \value{
 a list of tables:
 \itemize{
-\item rr.summary.all: Mean parameter values for each year and standard deviation,
+\item rr.summary.all: Mean/median parameter values for each year and standard deviation,
 upper and lower credible intervals projected by the Bayesian model, as well
 as scenario input parameters.
-\item sim.all: Mean parameter values and upper and lower credible intervals from
+\item sim.all: Mean/median parameter values and upper and lower credible intervals from
 the initial model for each year, as well as scenario input parameters.
 \item obs.all: Observed parameter values with column "Type" identifying if it is
 the "true" value of the simulated population or the "observed" value
@@ -86,6 +86,7 @@ Caribou demography functions:
 \code{\link[=demographicProjectionApp]{demographicProjectionApp()}},
 \code{\link[=estimateBayesianRates]{estimateBayesianRates()}},
 \code{\link[=estimateNationalRate]{estimateNationalRate()}},
+\code{\link[=fillDisturbance]{fillDisturbance()}},
 \code{\link[=getCaribouYear]{getCaribouYear()}},
 \code{\link[=getNationalCoefficients]{getNationalCoefficients()}},
 \code{\link[=getScenarioDefaults]{getScenarioDefaults()}},
@@ -96,7 +97,6 @@ Caribou demography functions:
 \code{\link[=simulateObservations]{simulateObservations()}},
 \code{\link[=trajectoriesFromBayesian]{trajectoriesFromBayesian()}},
 \code{\link[=trajectoriesFromNational]{trajectoriesFromNational()}},
-\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}},
-\code{\link[=trajectoriesFromSummaryForApp]{trajectoriesFromSummaryForApp()}}
+\code{\link[=trajectoriesFromSummary]{trajectoriesFromSummary()}}
 }
 \concept{demography}
