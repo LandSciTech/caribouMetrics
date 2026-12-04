@@ -74,10 +74,11 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
               median = median(Amount,na.rm=T))
 
   if(!is.null(N0) && !all(is.na(N0)) && "Sbar" %in% unique(simSum$MetricTypeID)){
+    popSizeCT <- getPopSizeCTFromRSNbar(simSum, N0)
     by_cols <- c("Year", "PopulationName", "MetricTypeID","AnthroID", "Fire_excl_anthroID")
-    by_cols <- intersect(colnames(simSum), by_cols)
+    by_cols <- intersect(colnames(popSizeCT), by_cols)
     simSum <- full_join(simSum, 
-                        getPopSizeCTFromRSNbar(simSum, N0),
+                        popSizeCT,
                         by = by_cols)
   } 
   
