@@ -410,7 +410,7 @@ For this example we use a bboutools logistic model and example data.
 library(bboudata)
 library(bboutools)
 useSaved <- F # option to skip slow step of fitting bboutools model
-bbouInformativeFile <- here::here("results/vignetteBbbouExample.rds")
+bbouInformativeFile <- test_path("data/vignetteBbbouExample.rds")
 
   #Note need to remove single month of data from April 2016 in order to add simulated data in caribou year 2016.
   surv_data <- addMissingYears(bboudata::bbousurv_a %>% filter((Year > 2010)&!((Year==2016)&(Month==4))),
