@@ -9,7 +9,7 @@
 \usage{
 convertTrajectories(trajectories)
 
-summarizeTrajectories(trajectories, returnSamples = TRUE, N0)
+summarizeTrajectories(trajectories, returnSamples = TRUE, N0 = NULL)
 
 simulateTrajectoriesFromPosterior(
   popInfo = NA,
@@ -40,7 +40,7 @@ more sample populations. If NA then population growth rate is \eqn{\lambda_t=S_t
 
 \item{initYear}{numeric. Initial year.}
 
-\item{correlateRates}{logical. Set TRUE to force correlation between recruitment and survival. Ignored}
+\item{correlateRates}{logical. Set TRUE to force correlation between mean recruitment and mean survival.}
 
 \item{returnExpected}{logical. Default FALSE. Set TRUE to return expected values of R, S, and lambda (without interannual variation). Ignored if rec_pred/surv_pred are \code{\link[bboutools:bb_predict_calf_cow_ratio]{bb_predict_calf_cow_ratio()}}/\code{\link[bboutools:bb_predict_survival]{bb_predict_survival()}} results.}
 
@@ -64,6 +64,11 @@ This function is used inside \code{\link[=trajectoriesFromBayesian]{trajectories
 trajectories from Bayesian model results.
 Assumes that rec_pred and surv_pred each include the same years and
 populations.
+}
+\details{
+If correlateRates is true samples are rearranged so ids are ordered from lowest mean recruitment/survival
+(over all years) to highest mean recruitment/survival. This means that id 1 has the lowest mean
+survival/recruitment, and so on, making it possible to identify and select trajectories that have particularly low or high lambda.
 }
 \section{Interpretation of Years}{
 
