@@ -9,7 +9,7 @@
 \usage{
 convertTrajectories(trajectories)
 
-summarizeTrajectories(trajectories, returnSamples = TRUE, N0)
+summarizeTrajectories(trajectories, returnSamples = TRUE, N0 = NULL)
 
 simulateTrajectoriesFromPosterior(
   popInfo = NA,

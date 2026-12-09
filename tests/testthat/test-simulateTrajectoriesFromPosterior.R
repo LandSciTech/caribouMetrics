@@ -43,22 +43,26 @@ test_that("works for bbou", {
   microbenchmark::microbenchmark(old = {
     bbouSimTraj <- simulateTrajectoriesFromPosterior(popInfo = 500,
                                                      multPop2$recruit_fit,
-                                                     multPop2$surv_fit)
+                                                     multPop2$surv_fit,
+                                                     probOption="continuous")
     
     bbouSimTrajE <- simulateTrajectoriesFromPosterior(popInfo = 500,
                                                       multPop2$recruit_fit,
                                                       multPop2$surv_fit,
-                                                      returnExpected = TRUE)
+                                                      returnExpected = TRUE,
+                                                      probOption="continuous")
   },
   new = {
     bbouSimTraj2 <- simulateTrajectoriesFromPosterior2(popInfo = N0,
                                                        multPop2$recruit_fit,
-                                                       multPop2$surv_fit)
+                                                       multPop2$surv_fit,
+                                                       probOption="continuous")
     
     bbouSimTrajE2 <- simulateTrajectoriesFromPosterior2(popInfo = N0,
                                                         multPop2$recruit_fit,
                                                         multPop2$surv_fit,
-                                                        returnExpected = TRUE)
+                                                        returnExpected = TRUE,
+                                                        probOption="continuous")
   })
 # old is a little faster but avoiding duplication in code could be worth it
   
@@ -67,61 +71,70 @@ test_that("works for bbou", {
   bbouSimTrajPrep2 <- merge(bbouSimTraj2, bbouSimTrajE2) %>% 
     prepareTrajectories(N0 = 500, returnSamples = TRUE)
   
-  plotTrajectories(bbouSimTrajPrep, metrics = "Female population size")+
-    ggplot2::ylim(NA, 1200)
-  plotTrajectories(bbouSimTrajPrep2, metrics = "Female population size")+
-    ggplot2::ylim(NA, 1200)
+  # more complete/quantitative check for differences between summary objects
+  diffs <- compareSummaries(summary1=bbouSimTrajPrep$summary,summary2=bbouSimTrajPrep2$summary,
+                     popName="C",doPlot=T)
+  notableDiffs <- subset(diffs,(abs(lowerD)>1)|(abs(upperD)>1))    
   
-  # outputs look very similar and work with prepareTrajectories
+  expect_equal(nrow(notableDiffs),0)  
+  #setting probOption continuous removes demographic stochasticity from the trajectories. 
+  #In that case we expect no notable differences between the summary tables.
+
+  #bbouSimTraj |> nrow()
+  #bbouSimTrajE |> nrow()
   
-  bbouSimTraj |> nrow()
-  bbouSimTrajE |> nrow()
-  
-  bbouSimTraj |> distinct(Year)
+  #bbouSimTraj |> distinct(Year)
   
   # Expected has an additional year... probably from call to bb_predict
-  bbouSimTrajE |> distinct(Year)
+  #bbouSimTrajE |> distinct(Year)
   
 })
 
-test_that("works for beta", {
+test_that("works for beta with correlateRates T", {
   betaSimTraj <- simulateTrajectoriesFromPosterior(popInfo = 500,
                                                    mod_jags$recruit_fit,
                                                    mod_jags$surv_fit, 
-                                                   correlateRates = TRUE)
+                                                   correlateRates = TRUE, 
+                                                   probOption="continuous")
   
   betaSimTrajE <- simulateTrajectoriesFromPosterior(popInfo = 500,
                                                    mod_jags$recruit_fit,
                                                    mod_jags$surv_fit, 
                                                    returnExpected = TRUE, 
-                                                   correlateRates = TRUE)
+                                                   correlateRates = TRUE,
+                                                   probOption="continuous")
   
   betaSimTraj2 <- simulateTrajectoriesFromPosterior2(popInfo = N0,
                                                    mod_jags$recruit_fit,
                                                    mod_jags$surv_fit, 
-                                                   correlateRates = TRUE)
+                                                   correlateRates = TRUE,
+                                                   probOption="continuous")
   
   betaSimTrajE2 <- simulateTrajectoriesFromPosterior2(popInfo = N0,
                                                     mod_jags$recruit_fit,
                                                     mod_jags$surv_fit, 
                                                     returnExpected = TRUE, 
-                                                    correlateRates = TRUE)
+                                                    correlateRates = TRUE,
+                                                    probOption="continuous")
   
   betaSimTrajPrep <- merge(betaSimTraj, betaSimTrajE) %>% 
     prepareTrajectories(N0 = 500, returnSamples = TRUE)
   betaSimTrajPrep2 <- merge(betaSimTraj2, betaSimTrajE2) %>% 
     prepareTrajectories(N0 = 500, returnSamples = TRUE)
   
-  plotTrajectories(betaSimTrajPrep, metrics = "Female population size")+
-    ggplot2::ylim(NA, 1200)
-  plotTrajectories(betaSimTrajPrep2, metrics = "Female population size")+
-    ggplot2::ylim(NA, 1200)
+  diffs <- compareSummaries(summary1=betaSimTrajPrep$summary,summary2=betaSimTrajPrep2$summary,
+                            popName="C",doPlot=T)
+  notableDiffs <- subset(diffs,(abs(lowerD)>1)|(abs(upperD)>1))    
   
-  betaSimTraj |> nrow()
-  betaSimTrajE |> nrow()
+  expect_equal(nrow(notableDiffs),0)    
+  #setting probOption continuous removes demographic stochasticity from the trajectories. 
+  #In that case we expect no notable differences between the summary tables.
   
-  betaSimTraj |> distinct(Year)
+  #betaSimTraj |> nrow()
+  #betaSimTrajE |> nrow()
+  
+  #betaSimTraj |> distinct(Year)
   
   # No difference for beta
-  betaSimTrajE |> distinct(Year)
+  #betaSimTrajE |> distinct(Year)
 })

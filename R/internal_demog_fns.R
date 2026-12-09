@@ -926,3 +926,32 @@ getCaribouYear <- function(x,
 }
 
 
+#id differences between summaries  
+#' @export
+compareSummaries <- function(summary1, summary2,popName,doPlot=T){
+  #summary1=bbouSimTrajPrep$summary;summary2=bbouSimTrajPrep2$summary;PopName="C";doPlot=T
+  
+  if(doPlot){    
+    summary1$type = "first"
+    summary2$type = "second"
+    
+    allD <- rbind(summary1,summary2)
+    allD <- subset(allD,(PopulationName==PopName))
+    base <- ggplot(allD,aes(x=Year,y=Mean,ymin=lower,ymax=upper,fill=type,colour=type,group=type))+
+      geom_line(linewidth=2)+geom_ribbon(alpha=0.2,colour=NA)+facet_wrap(~MetricTypeID, scales = "free")
+    plot(base)
+    
+    summary2$type = NULL
+  }
+  names(summary2)[4:9]<-paste0(names(summary2)[4:9],"2")
+  
+  sumAll <- merge(summary1,summary2)
+  
+  sumAll$meanD <- 100*(sumAll$Mean-sumAll$Mean2)/sumAll$Mean  
+  sumAll$lowerD <- 100*(sumAll$lower-sumAll$lower2)/sumAll$Mean  
+  sumAll$upperD <- 100*(sumAll$upper-sumAll$upper2)/sumAll$Mean  
+  sumAll$fromRatesD <- 100*(sumAll$fromRates-sumAll$fromRates2)/sumAll$fromRates
+  return(sumAll)
+}
+
+
