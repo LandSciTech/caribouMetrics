@@ -116,6 +116,7 @@ caribouPopGrowth <- function(N0,
   stopifnot(is.numeric(S_bar))
   
   rr=data.frame(N0=N0)
+  if((length(c)>1)){rr$c=c}
   
   N <- N0
   

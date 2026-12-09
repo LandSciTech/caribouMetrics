@@ -31,22 +31,7 @@ test_that("multipop works", {
   
   
   # when one pop is missing all years of data
-  mod_flc <- here::here("results/test_bbou_nodist_multpop.rds")
-  if (file.exists(mod_flc)) {
-    multPop2 <- readRDS(mod_flc)
-  } else {
-    expect_warning({
-      multPop2 <- estimateBayesianRates(bboudata::bbousurv_multi %>% getCaribouYear() %>%
-                                          filter(CaribouYear %>% between(2010, 2015)), 
-                                        bboudata::bbourecruit_multi %>% getCaribouYear() %>%
-                                          filter(CaribouYear %>% between(2010, 2015)),
-                                        N0 = 500, niters = 20, return_mcmc = TRUE)
-    })
-    if(dir.exists(dirname(mod_flc))){
-      saveRDS(multPop2, mod_flc)
-    }
-  }
-  
+  multPop2 <- readRDS(test_path("data/test_bbou_nodist_multpop.rds"))
   
   expect_equal(multPop2$parTab$PopulationName, c("B", "C"))
 

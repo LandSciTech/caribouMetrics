@@ -936,9 +936,9 @@ compareSummaries <- function(summary1, summary2,popName,doPlot=T){
     summary2$type = "second"
     
     allD <- rbind(summary1,summary2)
-    allD <- subset(allD,(PopulationName==PopName))
-    base <- ggplot(allD,aes(x=Year,y=Mean,ymin=lower,ymax=upper,fill=type,colour=type,group=type))+
-      geom_line(linewidth=2)+geom_ribbon(alpha=0.2,colour=NA)+facet_wrap(~MetricTypeID, scales = "free")
+    allD <- subset(allD,(PopulationName==popName))
+    base <- ggplot2::ggplot(allD,ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper,fill=type,colour=type,group=type))+
+      ggplot2::geom_line(linewidth=2)+ggplot2::geom_ribbon(alpha=0.2,colour=NA)+ggplot2::facet_wrap(~MetricTypeID, scales = "free")
     plot(base)
     
     summary2$type = NULL

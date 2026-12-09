@@ -4,11 +4,16 @@
 #' trajectories from Bayesian model results.
 #' Assumes that rec_pred and surv_pred each include the same years and
 #' populations.
+#' 
+#' If correlateRates is true samples are rearranged so ids are ordered from lowest mean recruitment/survival 
+#' (over all years) to highest mean recruitment/survival. This means that id 1 has the lowest mean 
+#' survival/recruitment, and so on, making it possible to identify and select trajectories that have particularly low or high lambda.
+#' 
 #' @param popInfo If NA (default) predictions are made without populations size, density dependence, or demographic stochasticity. See [caribouPopGrowth()] for details.
 #' @param rec_pred results returned by [bb_fit_recruitment()] or [bb_predict_calf_cow_ratio()] functions of bboutools R package, or recruit_fit returned by [estimateBayesianRates()].
 #' @param surv_pred bboufit object return by [bb_fit_survival()] or [bb_predict_survival()] functions of bboutools R package, or surv_fit returned by [estimateBayesianRates()].
 #' @param initYear numeric. Initial year.
-#' @param correlateRates logical. Set TRUE to force correlation between recruitment and survival. Ignored 
+#' @param correlateRates logical. Set TRUE to force correlation between mean recruitment and mean survival. 
 #' @param returnExpected logical. Default FALSE. Set TRUE to return expected values of R, S, and lambda (without interannual variation). Ignored if rec_pred/surv_pred are [bb_predict_calf_cow_ratio()]/[bb_predict_survival()] results.
 #' @inheritParams caribouPopGrowth
 #' @param ... Other parameters passed to `caribouPopGrowth()`
@@ -39,7 +44,9 @@
 #' 
 #'
 simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, initYear=NULL,correlateRates=FALSE,returnExpected=FALSE,c=formals(caribouPopGrowth)$c,K=FALSE,...) {
-
+  
+  
+  
   if(!hasName(surv_pred, "data")){
     stop("surv_pred must have an element called 'data'")
   }
