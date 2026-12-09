@@ -33,9 +33,9 @@ test_that("works for bbou", {
   
   # outputs look very similar and work with prepareTrajectories
   bbouSimTrajPrep <- merge(bbouSimTraj, bbouSimTrajE) %>% 
-    prepareTrajectories(N0 = 500, returnSamples = TRUE)
+    prepareTrajectories(returnSamples = TRUE)
   bbouSimTrajPrep2 <- merge(bbouSimTraj2, bbouSimTrajE2) %>% 
-    prepareTrajectories(N0 = 500, returnSamples = TRUE)
+    prepareTrajectories(returnSamples = TRUE)
   
   # more complete/quantitative check for differences between summary objects
   #devtools::document();devtools::load_all()
@@ -84,9 +84,9 @@ test_that("works for beta with correlateRates T", {
                                                     probOption="continuous")
   
   betaSimTrajPrep <- merge(betaSimTraj, betaSimTrajE) %>% 
-    prepareTrajectories(N0 = 500, returnSamples = TRUE)
+    prepareTrajectories(returnSamples = TRUE)
   betaSimTrajPrep2 <- merge(betaSimTraj2, betaSimTrajE2) %>% 
-    prepareTrajectories(N0 = 500, returnSamples = TRUE)
+    prepareTrajectories(returnSamples = TRUE)
   
   diffs <- compareSummaries(summary1=betaSimTrajPrep$summary,summary2=betaSimTrajPrep2$summary,
                             popName="C",doPlot=T)
@@ -135,7 +135,7 @@ test_that("works for beta with correlateRates T", {
                                                       probOption="continuous")
   
   betaSimTrajPrep2_CRF <- merge(betaSimTraj2_CRF, betaSimTrajE2_CRF) %>% 
-    prepareTrajectories(N0 = 500, returnSamples = TRUE)
+    prepareTrajectories(returnSamples = TRUE)
   
   diffs <- compareSummaries(summary1=betaSimTrajPrep2$summary,summary2= betaSimTrajPrep2_CRF$summary,
                             popName="B",doPlot=interactive())
@@ -177,9 +177,6 @@ test_that("works for beta with correlateRates T", {
   expect_all_true(abs(cCheck$lower-0.8)<0.015)
   expect_all_true(abs(cCheck$upper-1.2)<0.015)
   
-  #TO DO: reconsider N0 argument to prepareTrajectories - it is difficult to imagine a case where it makes sense to add new N0 
-  #info after trajectories have been simulated, instead of using the N0 info in the trajectories.
-
   Ninits <- subset(betaSimTrajPrep2_c$samples,(MetricTypeID =="N")&(Year==min(betaSimTrajPrep2_c$samples$Year))) |>
     group_by(PopulationName) |> summarize(Nmedian = median(Amount),Nsd = sd(Amount))
 

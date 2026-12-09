@@ -254,11 +254,11 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
   if(doSummary){
     if(!hasYear){
       # Note setting N0 to NULL skips getPopSizeCTFromRSNbar 
-      simBig <- prepareTrajectories(pars, returnSamples = FALSE, N0 = NULL)
+      simBig <- prepareTrajectories(pars, returnSamples = FALSE, useN0 = F)
       simBig$summary$Year = NULL
       simBig$summary <- subset(simBig$summary,MetricTypeID!="N")
     }else{
-      simBig <- prepareTrajectories(pars, returnSamples = returnSamples, N0 = N0)
+      simBig <- prepareTrajectories(pars, returnSamples = returnSamples)
     }
   }else {
     simBig <- pars
