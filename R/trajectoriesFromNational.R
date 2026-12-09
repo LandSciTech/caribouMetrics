@@ -232,7 +232,7 @@ trajectoriesFromNational <- function(replicates = 1000, N0 = 1000,
     pars <- full_join(pars %>% select(-N0), out, by = c("replicate", "Year", "distID")) %>% 
       tidyr::unite("replicate", replicate, distID)
   } else {
-    pars <- cbind(subset(pars,select=-N0), 
+    pars <- cbind(subset(pars,select=-c(N0)), 
                   caribouPopGrowth(pars$N0, R_bar = pars$R_bar,
                                    S_bar = pars$S_bar, numSteps = numSteps,
                                    K = FALSE, c = pars$c,
