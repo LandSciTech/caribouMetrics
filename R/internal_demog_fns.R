@@ -102,8 +102,8 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
 #'
 #' This is a good way to show central tendency of population size since it can
 #' show population size given expected rates rather than summarizing across
-#' scenarios. This ignores parameter uncertainty, interannual variation and
-#' density dependence.
+#' scenarios. This ignores parameter uncertainty, interannual variation, demographic stochasticity,
+#' and density dependence.
 #' @noRd
 getPopSizeCTFromRSNbar <- function(summary, N0){
   # some pops from trajFromNatl don't have unique pop names
@@ -142,7 +142,7 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
   if(nrow(Sbar_mat) == 0){
     # there are no "bar" values of rates
     return(summary %>% distinct(PopulationName, Year) %>% 
-             mutate(fromRates = NA, MetricTypeID = "N"))
+             mutate(fromBarMeans = NA, MetricTypeID = "N"))
   }
   
   # make expected population size trajectory
@@ -167,7 +167,7 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
   }
   
   mean_sim |> 
-    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N", 
+    mutate(fromBarMeans = N, PopulationName = id, Year = time, MetricTypeID = "N", 
            .keep = "none")
 }
 
@@ -950,7 +950,7 @@ compareSummaries <- function(summary1, summary2,popName,doPlot=T){
   sumAll$meanD <- 100*(sumAll$Mean-sumAll$Mean2)/sumAll$Mean  
   sumAll$lowerD <- 100*(sumAll$lower-sumAll$lower2)/sumAll$Mean  
   sumAll$upperD <- 100*(sumAll$upper-sumAll$upper2)/sumAll$Mean  
-  sumAll$fromRatesD <- 100*(sumAll$fromRates-sumAll$fromRates2)/sumAll$fromRates
+  sumAll$fromBarMeansD <- 100*(sumAll$fromBarMeans-sumAll$fromBarMeans2)/sumAll$fromBarMeans
   return(sumAll)
 }
 
