@@ -29,7 +29,12 @@ test_that("can specify multiple disturbance scenarios", {
   
   summary2 <- trajectoriesFromNational(replicates = 2, cPars = scns10m)$summary
   
-  # The first year will have both values for Anthro
+  # merge on AnthroID working properly
+  expect_equal(summary2 %>% filter(Year == min(Year), MetricTypeID == "N") %>%
+                 nrow(),
+               2)
+  
+    # The first year will have both values for Anthro
   summary2 %>% filter(Year == min(Year), MetricTypeID == "lambda") %>% pull(AnthroID) %>% 
     range() %>% 
     expect_equal(c(0,5))
