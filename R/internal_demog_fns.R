@@ -939,8 +939,8 @@ compareSummaries <- function(summary1, summary2,popName,doPlot=T){
   #summary1=bbouSimTrajPrep$summary;summary2=bbouSimTrajPrep2$summary;PopName="C";doPlot=T
   
   if(doPlot){    
-    summary1$type = "first"
-    summary2$type = "second"
+    summary1$type = "summary1"
+    summary2$type = "summary2"
     
     allD <- rbind(summary1,summary2)
     allD <- subset(allD,(PopulationName==popName))

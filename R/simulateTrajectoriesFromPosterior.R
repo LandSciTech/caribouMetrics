@@ -421,7 +421,11 @@ simulateTrajectoriesFromPosterior2 <- function(popInfo=NA, rec_pred, surv_pred, 
   
   if(is.null(initYear)){initYear = as.numeric(as.character(years))}
   years = years[as.numeric(as.character(years))>=initYear]
+
+  # converting to populations in rows and years in columns for use with simPopsOverTime
+  sur_mat <- reshape_mcmc_matrix(sur[1, , ], S_lookup, "S")
   
+  rec_mat <- reshape_mcmc_matrix(rec[1, , ], R_lookup, "R")
   
   if(length(popInfo)>1){
     popInfo=merge(popInfo,data.frame(id=1:dim(rec)[2]))
@@ -434,15 +438,10 @@ simulateTrajectoriesFromPosterior2 <- function(popInfo=NA, rec_pred, surv_pred, 
       eval(parse(text=txt))
     }
   }else{
-    popInfo <- getN0pars(popInfo)
+    popInfo <- getN0Pars(popInfo, popNames = rownames(rec_mat))
   }
   
   if(is.null(c)){c<-1}
-
-  # converting to populations in rows and years in columns for use with simPopsOverTime
-  sur_mat <- reshape_mcmc_matrix(sur[1, , ], S_lookup, "S")
-  
-  rec_mat <- reshape_mcmc_matrix(rec[1, , ], R_lookup, "R")
 
   out <- simPopsOverTime(N0 = popInfo %>% 
                            filter(PopulationName %in% rownames(rec_mat)),
