@@ -59,9 +59,12 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
   if(!is.null(initYear)){
     inyears<-inyears[inyears>=initYear]
   }
-  
-  if(length(setdiff(levels(rec_pred$data$Annual), levels(surv_pred$data$Annual))) > 0){
-    warning("rec_pred and surv_pred do not contain the same years")
+  yrs_not_matched <- symdiff(levels(rec_pred$data$Annual), levels(surv_pred$data$Annual))
+  if(length(yrs_not_matched) > 0){
+    warning("rec_pred and surv_pred do not contain the same years, ",
+            paste0(yrs_not_matched, collapse = ", "),
+            " will be excluded from the trajectories")
+    
   }
   
   if(length(setdiff(unique(rec_pred$data$PopulationName), unique(surv_pred$data$PopulationName))) > 0){
@@ -180,6 +183,19 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
   sur_mat <- reshape_mcmc_matrix(sur[1, , ], S_lookup, "S")
   
   rec_mat <- reshape_mcmc_matrix(rec[1, , ], R_lookup, "R")
+  
+  if(length(yrs_not_matched) > 0){
+    # drop extra years from trajectories
+    s_extra <- which(colnames(sur_mat) %in% paste0("S", yrs_not_matched))
+    if(length(s_extra) > 0){
+      sur_mat <- sur_mat[, -s_extra]
+    }
+    
+    r_extra <- which(colnames(rec_mat) %in% paste0("R", yrs_not_matched))
+    if(length(r_extra) > 0){
+      rec_mat <- rec_mat[, -r_extra]
+    }
+  }
   
   if(length(popInfo)>1){
     popInfo=merge(popInfo,data.frame(id=1:dim(rec)[2]))
