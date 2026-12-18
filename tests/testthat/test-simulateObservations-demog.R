@@ -270,17 +270,7 @@ test_that("data continues to be simulated after Anthro is 100, but population ha
 # test with trajectories from bboutools & jags models
 
 # Use saved file because this takes a long time. 
-mod_fl <- here::here("results/test_mod_bbou.rds")
-if(file.exists(mod_fl)){
-  mod_bbou <- readRDS(mod_fl)
-} else {
-  mod_bbou <- bayesianTrajectoryWorkflow(surv_data = bboudata::bbousurv_a %>% filter(Year > 2010), 
-                                         recruit_data = bboudata::bbourecruit_a %>% filter(Year > 2010),
-                                         niters=1,returnSamples=T)
-  if(dir.exists(dirname(mod_fl))){
-    saveRDS(mod_bbou, mod_fl)
-  }
-}
+mod_bbou <- readRDS(test_path("data/test_mod_real.rds"))
 
 test_that("Use bbou mod. Warning if trajs does not include the selected disturbance scenario, and it is possible to set disturbance from trajs.", {
   scns11 <- getScenarioDefaults(collarCount = 5, cowMult = 2, 
@@ -301,26 +291,8 @@ test_that("JAGS mod works and the trajectory can include disturbance", {
   scns10 <- getScenarioDefaults(collarCount = 5, cowMult = 2, 
                                 projYears = 100)
   
-  mod_flc <- here::here("results/test_bbou_dist_multpop.rds")
-  if (file.exists(mod_flc)) {
-    mod_jags <- readRDS(mod_flc)
-  } else {
-    mod_jags <- estimateBayesianRates(surv_data = bboudata::bbousurv_multi %>% filter(Year > 2005), 
-                                      recruit_data = bboudata::bbourecruit_multi %>% filter(Year > 2005),
-                                      N0=1000,
-                                      disturbance = bind_rows(
-                                        data.frame(PopulationName = "A", Year=seq(2005,2017),
-                                                   Anthro=5,Fire_excl_anthro=0.2),
-                                        data.frame(PopulationName = "B", Year=seq(2005,2017),
-                                                   Anthro=10,Fire_excl_anthro=2),
-                                        data.frame(PopulationName = "C", Year=seq(2005,2017),
-                                                   Anthro=2,Fire_excl_anthro=1),
-                                      ),
-                                      niters=15, return_mcmc = TRUE)
-    if(dir.exists(dirname(mod_flc))){
-      saveRDS(mod_jags, mod_flc)
-    }
-  }
+  # load saved model to save time
+  mod_jags <- readRDS(test_path("data/test_bbou_dist_multpop.rds"))
   
   trajs <- trajectoriesFromBayesian(mod_jags)$samples
   

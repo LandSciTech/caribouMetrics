@@ -1,16 +1,7 @@
 # default input data
 
-mod_fl <- here::here("results/test_mod_real.rds")
-if(file.exists(mod_fl)){
-  mod <- readRDS(mod_fl)
-} else {
-  mod <- bayesianTrajectoryWorkflow(surv_data = bboudata::bbousurv_a %>% filter(Year > 2010), 
-                                recruit_data = bboudata::bbourecruit_a %>% filter(Year > 2010),
-                                niters=1)
-  if(dir.exists(dirname(mod_fl))){
-    saveRDS(mod, mod_fl)
-  }
-}
+# Use saved file because takes a long time. 
+mod <- readRDS(test_path("data/test_mod_real.rds"))
 
 mod_tab <- suppressWarnings(compareTrajectories(mod))
 

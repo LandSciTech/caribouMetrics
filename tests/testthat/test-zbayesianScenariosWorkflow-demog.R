@@ -59,19 +59,7 @@ test_that("testScript still works", {
 })
 
 test_that("Model and input trajectory match", {
-  mod_flc <- here::here("results/test_bbou_nodist_nomonitor.rds")
-  if (file.exists(mod_flc)) {
-    mod_realc <- readRDS(mod_flc)
-  } else {
-    mod_realc <- estimateBayesianRates(
-      bboudata::bbousurv_a %>% getCaribouYear() %>% filter(CaribouYear %>% between(2010, 2015)),
-      bboudata::bbourecruit_a %>% getCaribouYear() %>% filter(CaribouYear %>% between(2010, 2015)),
-      N0 = NA, return_mcmc = T, niters = 3000
-    )
-    if(dir.exists(dirname(mod_flc))){
-      saveRDS(mod_realc, mod_flc)
-    }
-  }
+  mod_realc <- readRDS(test_path("data/test_bbou_nodist_nomonitor.rds"))
 
   simBig <- trajectoriesFromBayesian(mod_realc)
 

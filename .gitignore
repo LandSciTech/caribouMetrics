@@ -56,3 +56,7 @@ vignettes/*.pdf
 
 # {shinytest2}: Ignore new debug snapshots for `$expect_values()`
 *_.new.png
+
+# Ignore model objects created in tests
+tests/testthat/data/test*
+tests/testthat/data/vignette*

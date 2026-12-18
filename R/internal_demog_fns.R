@@ -105,8 +105,8 @@ summarizeTrajectories <- function(trajectories, returnSamples = TRUE, N0 = NULL)
 #'
 #' This is a good way to show central tendency of population size since it can
 #' show population size given expected rates rather than summarizing across
-#' scenarios. This ignores parameter uncertainty, interannual variation and
-#' density dependence.
+#' scenarios. This ignores parameter uncertainty, interannual variation, demographic stochasticity,
+#' and density dependence.
 #' @noRd
 getPopSizeCTFromRSNbar <- function(summary, N0){
   # some pops from trajFromNatl don't have unique pop names
@@ -146,7 +146,7 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
   if(nrow(Sbar_mat) == 0){
     # there are no "bar" values of rates
     return(summary %>% distinct(PopulationName, Year) %>% 
-             mutate(fromRates = NA, MetricTypeID = "N"))
+             mutate(fromBarMeans = NA, MetricTypeID = "N"))
   }
   
   # make expected population size trajectory
@@ -172,9 +172,10 @@ getPopSizeCTFromRSNbar <- function(summary, N0){
   }
   
   mean_sim |> 
-    mutate(fromRates = N, PopulationName = id, Year = time, MetricTypeID = "N") %>% 
-    select(fromRates, PopulationName, Year, MetricTypeID, 
+    mutate(fromBarMeans = N, PopulationName = id, Year = time, MetricTypeID = "N") %>% 
+    select(fromBarMeans, PopulationName, Year, MetricTypeID, 
            any_of(c( "AnthroID", "Fire_excl_anthroID")))
+
 }
 
 
@@ -929,6 +930,39 @@ getCaribouYear <- function(x,
      x$CaribouYear[cMonth<year_start] <- x$CaribouYear[cMonth<year_start]-1
   # }
   return(x)
+}
+
+
+#id differences between summaries  
+#' @export
+compareSummaries <- function(summary1, summary2,popName,doPlot=T){
+  #summary1=bbouSimTrajPrep$summary;summary2=bbouSimTrajPrep2$summary;PopName="C";doPlot=T
+  
+  if(doPlot){    
+    summary1$type = "summary1"
+    summary2$type = "summary2"
+    
+    allD <- rbind(summary1,summary2)
+    allD <- subset(allD,(PopulationName==popName))
+    base <- ggplot2::ggplot(allD,
+                            ggplot2::aes(x=Year,y=Mean,ymin=lower,ymax=upper,
+                                         fill=type,colour=type,group=type))+
+      ggplot2::geom_line(linewidth=2, na.rm = TRUE)+
+      ggplot2::geom_ribbon(alpha=0.2,colour=NA, na.rm = TRUE)+
+      ggplot2::facet_wrap(~MetricTypeID, scales = "free")
+    plot(base)
+    
+    summary2$type = NULL
+  }
+  names(summary2)[4:9]<-paste0(names(summary2)[4:9],"2")
+  
+  sumAll <- merge(summary1,summary2)
+  
+  sumAll$meanD <- 100*(sumAll$Mean-sumAll$Mean2)/sumAll$Mean  
+  sumAll$lowerD <- 100*(sumAll$lower-sumAll$lower2)/sumAll$Mean  
+  sumAll$upperD <- 100*(sumAll$upper-sumAll$upper2)/sumAll$Mean  
+  sumAll$fromBarMeansD <- 100*(sumAll$fromBarMeans-sumAll$fromBarMeans2)/sumAll$fromBarMeans
+  return(sumAll)
 }
 
 

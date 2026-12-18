@@ -54,37 +54,10 @@ test_that("decimals in observed disturbance work", {
              
 })
 
-# Use saved file because this takes a long time. 
-mod_fl <- here::here("results/test_mod_real.rds")
-if(file.exists(mod_fl)){
-  mod_real <- readRDS(mod_fl)
-} else {
-  mod_real <- bayesianTrajectoryWorkflow(surv_data = bboudata::bbousurv_a %>% filter(Year > 2010), 
-                                recruit_data = bboudata::bbourecruit_a %>% filter(Year > 2010),
-                                niters=15,returnSamples=T)
-  if(dir.exists(dirname(mod_fl))){
-    saveRDS(mod_real, mod_fl)
-  }
-}
+# Use saved file because takes a long time. 
+mod_real <- readRDS(test_path("data/test_mod_real.rds"))
 
-mod_flb <- here::here("results/test_mod_realb.rds")
-if(file.exists(mod_flb)){
-  mod_realb <- readRDS(mod_flb)
-} else {
-  disturbance <- unique(subset(bboudata::bbourecruit_a %>% filter(Year > 2010), 
-                               select = Year))
-  disturbance$Anthro <- 0
-  disturbance$Fire_excl_anthro <- 0
-  mod_realb <- bayesianTrajectoryWorkflow(
-    surv_data = bboudata::bbousurv_a %>% filter(Year > 2010),
-    recruit_data = bboudata::bbourecruit_a %>% filter(Year > 2010),
-    disturbance = disturbance,
-    niters = 15,returnSamples=T
-  )
-  if(dir.exists(dirname(mod_flb))){
-    saveRDS(mod_realb, mod_flb)
-  }
-}
+mod_realb <- readRDS(test_path("data/test_mod_realb.rds"))
 
 test_that("works with simInitial",{
   #devtools::load_all()

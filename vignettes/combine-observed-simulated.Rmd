@@ -43,7 +43,6 @@ library(caribouMetrics)
 library(bboutools)
 # use local version on local and installed on GH
 if(requireNamespace("devtools", quietly = TRUE)) devtools::load_all()
-if(requireNamespace("devtools", quietly = TRUE)) devtools::load_all(path = "C:/Users/HughesJo/Documents/gitprojects/bboutools/")
 library(bboudata)
 library(dplyr)
 library(ggplot2)

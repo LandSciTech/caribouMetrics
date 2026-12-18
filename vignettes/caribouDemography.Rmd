@@ -410,7 +410,7 @@ For this example we use a bboutools logistic model and example data.
 library(bboudata)
 library(bboutools)
 useSaved <- F # option to skip slow step of fitting bboutools model
-bbouInformativeFile <- here::here("results/vignetteBbbouExample.rds")
+bbouInformativeFile <-here::here("tests/testhat/data/vignetteBbbouExample.rds")
 
   #Note need to remove single month of data from April 2016 in order to add simulated data in caribou year 2016.
   surv_data <- addMissingYears(bboudata::bbousurv_a %>% filter((Year > 2010)&!((Year==2016)&(Month==4))),
@@ -569,17 +569,4 @@ rec /surv / lam / N
 ```
 
 
-
-```{r summaryTrajectoryForAppPlot, echo=T, fig.width=figWidth,fig.height=7,fig.cap="Comparison of demographic trajectories from a fitted bboutools model (base) and a scenario in which expected survival is decreased from 94% to 85% (S85), obtained using the trajectoriesFromSummary wrapper function. Bands are the 2.5% and 97.5% quantiles of 500 samples."}
-proj <- plotTrajectories(scnCompare, 
-                         metrics = c("Population growth rate", "Expected growth rate",
-                                     "Female population size", "Recruitment",
-                                     "Adult female survival"), 
-                         replicates = 25)
-proj
-```
-
-
 ## References
-
-  
