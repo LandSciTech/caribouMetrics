@@ -238,7 +238,7 @@ simulateTrajectoriesFromPosterior <- function(popInfo=NA, rec_pred, surv_pred, i
 
 # converting to populations in rows and years in columns for use with simPopsOverTime
 reshape_mcmc_matrix <- function(mat, lookup, col_prefix = "S") {
-  n_reps <- nrow(mat)
+  n_reps <- NROW(mat)
   
   years   <- unique(lookup$Annual)
   pops    <- unique(lookup$PopulationName)
