@@ -39,10 +39,10 @@ test_that("works for mult pops and fo app", {
   Nexp_last <- trajs_beta$summary |> 
     filter(MetricTypeID == "N", Timestep == max(Timestep))
   
-  expect_gt(Nexp_last |> filter(PopulationName == "B") |> pull(fromRates), 
-            Nexp_last |> filter(PopulationName == "A") |> pull(fromRates))
+  expect_gt(Nexp_last |> filter(PopulationName == "B") |> pull(fromBarMeans), 
+            Nexp_last |> filter(PopulationName == "A") |> pull(fromBarMeans))
   # A should be declining even though some trajectories are increasing
-  expect_lt(Nexp_last |> filter(PopulationName == "A") |> pull(fromRates), 100)
+  expect_lt(Nexp_last |> filter(PopulationName == "A") |> pull(fromBarMeans), 100)
   
   # default works mult pop
   expect_is(plotTrajectories(trajs_beta), 
@@ -62,7 +62,7 @@ test_that("works for mult pops and fo app", {
   
   # Works for app 2 pop
   plotTrajectories(trajs_beta, metrics = "Female population size",
-                   centralTendency = "fromRates",
+                   centralTendency = "fromBarMeans",
                    multicolour_samples = FALSE, ribbon = FALSE, 
                    add_N0 = TRUE)+
     ggplot2::labs(col = "Scenario", x = "Years in the future",

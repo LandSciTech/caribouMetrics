@@ -9,7 +9,7 @@ test_that("sample trajectories are not returned when the national model is used"
   noDist <- trajectoriesFromNational(forceUpdate = TRUE)
   
   expect_null(noDist$samples)
-  expect_null(noDist$summary$fromRates)
+  expect_null(noDist$summary$fromBarMeans)
 })
 
 test_that("Can set constant Anthro", {
@@ -47,7 +47,7 @@ test_that("get samples by default and projects over time when Year supplied",{
                                     interannualVar = FALSE, useQuantiles = TRUE,
                                     N0 = N0in, numSteps = 10)
   expect_named(wDist, c("summary", "samples"))
-  expect_true("fromRates" %in% names(wDist$summary))
+  expect_true("fromBarMeans" %in% names(wDist$summary))
   
   if(interactive()){
     proj <- plotTrajectories(

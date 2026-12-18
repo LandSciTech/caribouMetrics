@@ -5,7 +5,7 @@ test_that("works without disturbance", {
   
   expect_is(trajNoDist, "list")
   
-  expect_true(hasName(trajNoDist$summary, "fromRates"))
+  expect_true(hasName(trajNoDist$summary, "fromBarMeans"))
   
   pltNoDist <- plotTrajectories(trajNoDist)
   
